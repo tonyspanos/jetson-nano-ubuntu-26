@@ -140,7 +140,10 @@ for name in b00-r35 b00-r35-gpu-smmu b00-r35-spi b00-r35-pwm b00-r35-can \
     src=$patches/tegra210-p3448-0000-p3449-0000-$name.dts
     [[ $name == a02-* ]] && src=$patches/a02/tegra210-p3448-0000-p3449-0000-$name.dts
     name=tegra210-p3448-0000-p3449-0000-$name
+    # NVIDIA's device tree sets nvidia,dtsfilename from __FILE__: without the
+    # prefix maps it holds this computer's path to the source, home folder and all.
     cpp -nostdinc -undef -D__DTS__ -DLINUX_VERSION=510 -x assembler-with-cpp \
+        -fmacro-prefix-map="$dts/"=linux-tegra-4.9/ -fmacro-prefix-map="$patches/"=patches/jp5/ \
         -I "$dts/nvidia/platform/t210/porg/kernel-dts" \
         -I "$dts/nvidia/platform/t210/common/kernel-dts" \
         -I "$dts/nvidia/soc/t210/kernel-dts" \
@@ -173,6 +176,14 @@ for path in sorted(Path(sys.argv[1]).glob('*.dtb')):
     assert b'nvidia,p3449-0000-%s+p3448-0000-%s' % (board.encode(), board.encode()) in data, path
     print(f'{path.name}: {size} bytes')
 PY
+# No output names where it was built: a release image carries them (its audit
+# looks for the builder's names too, docs/RELEASE_IMAGE.md).
+for path in "$repo" "$work"; do
+    if leaks=$(grep -rlaF -- "$path" "$out/Image" "$out/dtb" "$out/modules"); then
+        printf 'These name the build directory %s:\n%s\n' "$path" "$leaks" >&2
+        exit 4
+    fi
+done
 # U-Boot copies the bootloader's EMC node, with that boot's training results,
 # into a device tree loaded from a file only if the node's phandle matches the
 # bootloader's own device tree: 0x21 in R32.7.6's Nano B01 and A02 ones.
