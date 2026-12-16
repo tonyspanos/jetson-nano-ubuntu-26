@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Set up live YOLO26 detection on the USB webcam with TensorRT on
-# Ubuntu 26.04: build the engines and the runner yolo-cam.py uses, time them
+# Ubuntu 24.04: build the engines and the runner yolo-cam.py uses, time them
 # and check their detections.
 #
 # Usage, from an SSH login to the Nano, as your own account (no sudo), with

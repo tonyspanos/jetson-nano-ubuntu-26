@@ -3,7 +3,8 @@
 Everything this project changes in software it did not write.
 
 - [jp5/](jp5/README.md): the kernel port. JetPack 5's Linux 5.10 kernel
-  (L4T R35.6) on the Jetson Nano: 27 patches, the Nano's device tree for
+  (L4T R35.6) on the Jetson Nano: 28 patches (0030, the Ethernet address,
+  not booted yet), the Nano's device tree for
   5.10 and a config fragment, each with the problem it fixes and the boot
   that showed it fixed. Applied by
   [build-jp5-kernel.sh](../scripts/host/build-jp5-kernel.sh).

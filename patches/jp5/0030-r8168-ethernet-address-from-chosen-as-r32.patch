@@ -1,0 +1,110 @@
+r8168: the board's Ethernet address from /chosen, as R32
+
+Under 5.10 the Nano's Ethernet port takes a new random address at every
+boot ("Invalid ether addr", then "Random ether addr"). The Nano's RTL8111
+holds no address of its own. JetPack 4's copy of this driver has an NVIDIA
+addition for that case: it reads the board's address from the device tree
+property /chosen/nvidia,ethernet-mac, a string "xx:xx:xx:xx:xx:xx" that the
+boot firmware fills in, and which NVIDIA's L4T U-Boot copies into a device
+tree loaded from extlinux FDT (fdt_copy_prop_paths in tegra210-common.h).
+R35's copy is a newer Realtek release (8.053.00) without it.
+
+When the chip's address is not valid, read that property, as R32's driver
+does, before falling back to a random address. Boards without the property
+keep the random address, as before.
+
+Found: from the source (2026-11-28, docs/UNTESTED.md). Validation: applies
+after 0001-0029 to the pinned tree; r8168_n.o compiles for arm64 (GCC 11.4
+cross; the build uses GCC 13) with no warning at the build's flags, and at
+W=1 with the same 11 warnings as without it. Not booted on the Nano yet:
+scripts/jetson/check-u26-io.sh reports ETHERNET_ADDRESS=PASS when the
+interface's address is the one the boot firmware passes.
+
+Licence: GPL-2.0-only. Lab notes, with every measurement: NOTES.md.
+---
+diff --git a/nvidia/drivers/net/ethernet/realtek/r8168/r8168_n.c b/nvidia/drivers/net/ethernet/realtek/r8168/r8168_n.c
+index dd39c3b..9c00898 100644
+--- a/nvidia/drivers/net/ethernet/realtek/r8168/r8168_n.c
++++ b/nvidia/drivers/net/ethernet/realtek/r8168/r8168_n.c
+@@ -45,6 +45,7 @@
+ #include <linux/pci.h>
+ #include <linux/netdevice.h>
+ #include <linux/etherdevice.h>
++#include <linux/of.h>
+ #include <linux/delay.h>
+ #include <linux/mii.h>
+ #include <linux/if_vlan.h>
+@@ -26739,6 +26740,60 @@ rtl8168_hw_address_set(struct net_device *dev, u8 mac_addr[MAC_ADDR_LEN])
+ #endif //LINUX_VERSION_CODE >= KERNEL_VERSION(5,17,0)
+ }
+ 
++/*
++ * NVIDIA's addition in JetPack 4's (R32) copy of this driver, which R35's
++ * newer copy lacks: on boards whose chip holds no address, the Jetson Nano
++ * among them, the boot firmware passes the board's own address as the string
++ * "xx:xx:xx:xx:xx:xx" in /chosen/nvidia,ethernet-mac.
++ */
++static int
++rtl8168_get_mac_address_from_dt(struct net_device *dev, u8 *mac_addr)
++{
++        struct rtl8168_private *tp = netdev_priv(dev);
++        struct device_node *np;
++        const char *mac_str = NULL;
++        unsigned int values[MAC_ADDR_LEN];
++        u8 mac_temp[MAC_ADDR_LEN];
++        int i, ret = 0;
++
++        np = of_find_node_by_path("/chosen");
++        if (!np)
++                return -EADDRNOTAVAIL;
++
++        if (of_property_read_string(np, "nvidia,ethernet-mac", &mac_str)) {
++                ret = -EADDRNOTAVAIL;
++                goto out;
++        }
++
++        if (sscanf(mac_str, "%x:%x:%x:%x:%x:%x", &values[0], &values[1],
++                   &values[2], &values[3], &values[4], &values[5]) != MAC_ADDR_LEN) {
++                ret = -EINVAL;
++                goto out;
++        }
++
++        for (i = 0; i < MAC_ADDR_LEN; i++) {
++                if (values[i] > 0xff) {
++                        ret = -EINVAL;
++                        goto out;
++                }
++                mac_temp[i] = values[i];
++        }
++
++        if (!is_valid_ether_addr(mac_temp)) {
++                ret = -EINVAL;
++                goto out;
++        }
++
++        memcpy(mac_addr, mac_temp, MAC_ADDR_LEN);
++out:
++        if (ret == -EINVAL)
++                netif_err(tp, probe, dev,
++                          "bad address in /chosen/nvidia,ethernet-mac: %s\n",
++                          mac_str);
++        of_node_put(np);
++        return ret;
++}
++
+ static int
+ rtl8168_get_mac_address(struct net_device *dev)
+ {
+@@ -26808,6 +26863,12 @@ rtl8168_get_mac_address(struct net_device *dev)
+                 }
+         }
+ 
++        if (!is_valid_ether_addr(mac_addr) &&
++            !rtl8168_get_mac_address_from_dt(dev, mac_addr))
++                netif_info(tp, probe, dev,
++                           "Ethernet address %pM from /chosen/nvidia,ethernet-mac\n",
++                           mac_addr);
++
+         if (!is_valid_ether_addr(mac_addr)) {
+                 netif_err(tp, probe, dev, "Invalid ether addr %pM\n",
+                           mac_addr);

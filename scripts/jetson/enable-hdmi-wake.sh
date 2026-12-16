@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Bring the HDMI picture back after the screen blank on Ubuntu 26.04
+# Bring the HDMI picture back after the screen blank on Ubuntu 24.04
 # with JetPack 5's X driver, which otherwise leaves the screen dark until a
 # reboot.
 #

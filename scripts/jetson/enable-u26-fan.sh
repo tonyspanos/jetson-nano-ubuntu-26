@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Switch on the Nano's fan control at every boot on Ubuntu 26.04
+# Switch on the Nano's fan control at every boot on Ubuntu 24.04
 # under the 5.10 kernel.
 #
 # Usage, from an SSH login to the Nano:

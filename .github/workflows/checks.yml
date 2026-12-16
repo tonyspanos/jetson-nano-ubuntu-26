@@ -41,7 +41,7 @@ jobs:
           git -C kernel remote add origin https://github.com/OE4T/linux-tegra-5.10
           git -C kernel fetch -q --depth 1 origin 4bce4d148ef3ff159ab55c127d8761aeaac5cc28
           git -C kernel checkout -q FETCH_HEAD
-      - name: Apply the 27 patches in order
+      - name: Apply the 28 patches in order
         run: |
           set -e
           for p in patches/jp5/0*.patch; do
@@ -50,4 +50,4 @@ jobs:
           git -C kernel add -A -N .
           stat=$(git -C kernel diff --shortstat)
           echo "$stat"
-          test "$stat" = " 35 files changed, 1523 insertions(+), 77 deletions(-)"
+          test "$stat" = " 36 files changed, 1584 insertions(+), 77 deletions(-)"

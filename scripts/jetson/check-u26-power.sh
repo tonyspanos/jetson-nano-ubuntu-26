@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Check nvpmodel's power modes and the fan under load on Ubuntu 26.04
+# Check nvpmodel's power modes and the fan under load on Ubuntu 24.04
 # under the 5.10 kernel. check-u26-board.sh showed MAXN's limits with the fan
 # off at idle; this switches to 5W and back and warms the board.
 #

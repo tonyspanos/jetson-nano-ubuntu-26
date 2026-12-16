@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Turn a Jetson Nano's JetPack 4.6.6 card into Ubuntu 26.04 on JetPack 5's
+"""Turn a Jetson Nano's JetPack 4.6.6 card into Ubuntu 24.04 on JetPack 5's
 5.10 kernel: an image file to write over that card, or a second card
 (docs/CONVERTER.md).
 
-The new card boots Ubuntu 26.04 with its own systemd, SSH, the network
+The new card boots Ubuntu 24.04 with its own systemd, SSH, the network
 profiles and the accounts copied from this system; on its first boot with
 systemd it builds and installs the GPU stack the reference card runs (JetPack 5's driver
 set with CUDA 11.4, cuDNN 8.6 and TensorRT 8.5, CUDA 12.6 with cuDNN 9,
@@ -18,8 +18,11 @@ or with a second card in a USB card reader:
 
 Checks, each a line, then NANO26_CHECKS=PASS or FAIL:
   root       running as root (the source card's table needs it);
-  board      a Nano 4GB SD developer kit on the B01 carrier, the only board
-             this project has tested (device tree compatible);
+  board      a Nano 4GB SD developer kit (device tree compatible), and which
+             one by the firmware's board IDs: the B01 (carrier and module
+             from FAB 300), the board this project has tested, or the A02
+             (carrier 3449-0000-200 with its FAB 200 module), which has not
+             run a conversion; without board IDs, a B01 by its compatible;
   l4t        L4T R32.7.6 (JetPack 4.6.6), with NVIDIA's bootloader package
              at 32.7.6, so the board's boot firmware is the one tested;
   boot       the running system's root is the SD card's APP (mmcblk0p1);
@@ -32,7 +35,7 @@ Checks, each a line, then NANO26_CHECKS=PASS or FAIL:
              size; by default all the free space up to IMAGE_WORK_MAX);
   kernel     the 5.10 kernel folder (--kernel; build-jp5-kernel.sh's out/):
              every file matches its SHA256SUMS, Image is KERNEL_RELEASE, and
-             the Nano B01 device tree and the modules with nvgpu are there.
+             the board's device tree and the modules with nvgpu are there.
              Without --kernel, once KERNEL_BUNDLE_SHA256 is pinned, the
              published download, fetched when writing, checked against that
              SHA-256, unpacked in /var/tmp and checked the same way; until
@@ -57,12 +60,13 @@ Writing, after the user accepts NVIDIA's terms and types the target's name
      and read back, and APP from the same start to the card's end (for an
      image, to the end of the working size), formatted ext4 with the running
      APP's features, which U-Boot reads;
-  2. Ubuntu Base 26.04.1, checked against its pinned SHA-256;
-  3. Ubuntu 26.04's packages and Wi-Fi firmware, downloaded only, by 26.04's
+  2. Ubuntu Base 24.04.5, checked against its pinned SHA-256;
+  3. Ubuntu 24.04's packages and Wi-Fi firmware, downloaded only, by 24.04's
      apt in a chroot, in one request: the boot packages and stage 2's (the
-     desktops, GCC 11 and what the GPU stack needs from Ubuntu). apt and
-     dpkg run on JetPack 4's 4.9 kernel (shown 2026-10-11), but systemd
-     259 needs Linux 5.4 or newer, so nothing is installed here;
+     desktops, GCC 11 and what the GPU stack needs from Ubuntu). 26.04's apt
+     and dpkg ran on JetPack 4's 4.9 kernel (shown 2026-10-11; 24.04's are
+     older and not yet shown there), but systemd 255 is not supported on
+     4.9, so nothing is installed here;
   4. NVIDIA's packages for stage 2 and Ubuntu 20.04's X server, in a copy of
      the repositories on the new card (/var/lib/nano26/mirror): NVIDIA's
      signed indexes checked by fetch-r35-cuda.py's and fetch-cuda12-probe.py's
@@ -107,6 +111,7 @@ for NVIDIA's servers, keys and pins. Written for the Python 3.6 of JetPack
 import argparse
 import contextlib
 import hashlib
+import http.client
 import importlib.util
 import io
 import json
@@ -126,7 +131,35 @@ import urllib.request
 import uuid
 import zlib
 
+# The boards the converter knows, by the compatible string of the 5.10 device
+# tree (build-jp5-kernel.sh's dtb/) it boots on each: a name, and that tree.
+# The B01 ran the whole conversion (2026-10-22); the A02 has not (its tree was
+# compiled on a PC, 2026-11-28). check_board sets COMPATIBLE and DTB to this
+# Nano's.
+BOARDS = {
+    'nvidia,p3449-0000-b00+p3448-0000-b00': ('B01', 'tegra210-p3448-0000-p3449-0000-b00-r35.dtb'),
+    'nvidia,p3449-0000-a02+p3448-0000-a02': ('A02', 'tegra210-p3448-0000-p3449-0000-a02-r35.dtb'),
+}
 COMPATIBLE = 'nvidia,p3449-0000-b00+p3448-0000-b00'
+# Which of them this Nano is comes from the board IDs, not from the running
+# tree's compatible: JetPack 4.6 boots the B01's tree on an A02 too (an A02's
+# RP1 and DTB partitions hold it, read 2026-11-28), and its 4.9 plugin manager
+# fits that tree to the IDs at each boot, which 5.10 has no way to do. The
+# firmware lists the IDs as property names under /chosen/plugin-manager/ids,
+# and the plugin manager reads a FAB from characters 11 to 13, each digit or
+# letter a base-100 place (300 is 30000). Each tree applies the fragments
+# JetPack 4 gives one pair (patches/jp5/a02/README.md), as [low, high) FABs of
+# the carrier (3449-0000-...) and the module (3448-0000-...):
+#   B01: carrier from FAB 300, module from FAB 300;
+#   A02: carrier FAB 200, module FAB 200 (before 300).
+# Any other pair needs other fragments, and is refused.
+CARRIER_ID_PREFIX = '3449-0000-'
+MODULE_ID_PREFIX = '3448-0000-'
+BOARD_FABS = {
+    'B01': ((30000, 10 ** 6), (30000, 10 ** 6)),
+    'A02': ((20000, 20001), (20000, 30000)),
+}
+BOARD_IDS = '/proc/device-tree/chosen/plugin-manager/ids'
 L4T_RELEASE = ('32', '7.6')
 BOOTLOADER_PACKAGE = 'nvidia-l4t-bootloader'
 SOURCE_DISK = 'mmcblk0'
@@ -147,10 +180,10 @@ HOSTS = [
     ('kernel release', 'https://github.com/'),
 ]
 DOWNLOADS = [  # what, host, downloaded by this version
-    ('Ubuntu Base 26.04.1 (arm64), checked against its pinned SHA-256', 'cdimage.ubuntu.com', True),
-    ('Ubuntu 26.04 packages: systemd, NetworkManager, OpenSSH and tools', 'ports.ubuntu.com', True),
-    ('Ubuntu 26.04 Wi-Fi firmware: Realtek and Intel', 'ports.ubuntu.com', True),
-    ('Ubuntu 26.04 desktops (Xfce, Unity) and GCC 11; Ubuntu 20.04\'s X server 1.20', 'ports.ubuntu.com', True),
+    ('Ubuntu Base 24.04.5 (arm64), checked against its pinned SHA-256', 'cdimage.ubuntu.com', True),
+    ('Ubuntu 24.04 packages: systemd, NetworkManager, OpenSSH and tools', 'ports.ubuntu.com', True),
+    ('Ubuntu 24.04 Wi-Fi firmware: Realtek and Intel', 'ports.ubuntu.com', True),
+    ('Ubuntu 24.04 desktops (Xfce, Unity) and GCC 11; Ubuntu 20.04\'s X server 1.20', 'ports.ubuntu.com', True),
     ('JetPack 5 (L4T R35.6): GPU driver set, CUDA 11.4, cuDNN 8.6, TensorRT 8.5', 'repo.download.nvidia.com', True),
     ('JetPack 4 (L4T R32.7.6): Nano firmware, nvpmodel, video converter, TensorRT 8.2', 'repo.download.nvidia.com', True),
     ('JetPack 6 (L4T R36.4): CUDA 12.6, cuBLAS 12, cuDNN 9.3', 'repo.download.nvidia.com', True),
@@ -169,16 +202,18 @@ LICENCES = [
 ]
 
 KERNEL_RELEASE = '5.10.216-tegra'
-DTB = 'tegra210-p3448-0000-p3449-0000-b00-r35.dtb'
+DTB = BOARDS[COMPATIBLE][1]
+DTB_VARIANTS = 'boot/jp5/variants.sha256'  # the board's other device trees, for arm-u26-dtb.sh
 XUSB = 'lib/firmware/tegra21x_xusb_firmware'            # JetPack 4's USB 3 controller firmware
 UPSTREAM_XUSB = 'lib/firmware/nvidia/tegra210/xusb.bin'  # the name 5.10's xhci-tegra asks for
-# Ubuntu Base 26.04.1; the SHA-256 is the one in Ubuntu's signed SHA256SUMS
+# Ubuntu Base 24.04.5; the SHA-256 is the one in Ubuntu's signed SHA256SUMS
+# (checked against the CD image key, 8439 38DF ... EFE2 1092, 2026-11-27)
 # (docs/SAFETY.md has how to check that yourself).
-BASE_URL = 'https://cdimage.ubuntu.com/ubuntu-base/releases/26.04/release/ubuntu-base-26.04.1-base-arm64.tar.gz'
-BASE_SHA256 = '5a1906794ced63a71a8119c3f211ef5f0bbe0a243001b4bbd41fdf80c5b219fd'
+BASE_URL = 'https://cdimage.ubuntu.com/ubuntu-base/releases/24.04/release/ubuntu-base-24.04.5-base-arm64.tar.gz'
+BASE_SHA256 = 'a91d5a93010193712d346d761372b7c9db6dfcf093893161c64ca107f05914f2'
 APT_SOURCES = '''Types: deb
 URIs: http://ports.ubuntu.com/ubuntu-ports
-Suites: resolute resolute-updates resolute-security
+Suites: noble noble-updates noble-security
 Components: main restricted universe multiverse
 Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg
 '''
@@ -190,7 +225,8 @@ BOOT_PACKAGES = [
     'procps', 'locales', 'tzdata', 'python3', 'zstd', 'e2fsprogs', 'usbutils', 'file',
     'fdisk',  # sfdisk: the first boot grows APP to the card's end
 ]
-# 5.10 cannot read 26.04's .zst firmware, so the first boot uncompresses
+# 5.10 cannot read 24.04's .zst firmware (in /lib/firmware, where 26.04's is
+# in /usr/lib/firmware), so the first boot uncompresses
 # these: the Nano's common USB adapters (Realtek) and M.2 cards (Intel 8265).
 FIRMWARE_PACKAGES = ['linux-firmware-realtek', 'linux-firmware-intel-wireless']
 FIRMWARE_PATTERNS = ['rtlwifi/*', 'rtw88/*', 'rtl_bt/*', 'iwlwifi-8265-*', 'iwlwifi-8000C-*']
@@ -247,7 +283,7 @@ APPEND = ('${cbootargs} root=PARTUUID=%s rw rootwait rootfstype=ext4 console=tty
 EXTLINUX = '''TIMEOUT 30
 DEFAULT %(label)s
 
-MENU TITLE nano26: Ubuntu 26.04 on the 5.10 kernel
+MENU TITLE nano26: Ubuntu 24.04 on the 5.10 kernel
 
 LABEL %(label)s
       MENU LABEL %(menu)s
@@ -361,13 +397,69 @@ def read_gpt(f):
 
 # --- checks ---
 
+def fab_id(name):
+    """JetPack 4's plugin manager's FAB of a board ID (plugin_manager_get_fabid), or None."""
+    if len(name) < 13:
+        return None
+    fab = 0
+    for ch in name[10:13]:
+        if ch.isdigit():
+            n = ord(ch) - 48
+        elif 'A' <= ch <= 'Z':
+            n = ord(ch) - 65 + 10
+        elif 'a' <= ch <= 'z':
+            n = ord(ch) - 97 + 10
+        else:
+            return None
+        fab = fab * 100 + n
+    return fab
+
+
+def board_from_ids(ids):
+    """The name in BOARD_FABS that one carrier and one module board ID fit (else None), and the IDs as text."""
+    carriers = [i for i in ids if i.startswith(CARRIER_ID_PREFIX)]
+    modules = [i for i in ids if i.startswith(MODULE_ID_PREFIX)]
+    text = 'carrier %s, module %s' % (' '.join(carriers) or 'none', ' '.join(modules) or 'none')
+    if len(carriers) != 1 or len(modules) != 1:
+        return None, text
+    cf, mf = fab_id(carriers[0]), fab_id(modules[0])
+    if cf is None or mf is None:
+        return None, text
+    for name, ((c0, c1), (m0, m1)) in BOARD_FABS.items():
+        if c0 <= cf < c1 and m0 <= mf < m1:
+            return name, text
+    return None, text
+
+
 def check_board(c):
+    global COMPATIBLE, DTB
     raw = read_text('/proc/device-tree/compatible', '')
     names = [n for n in raw.split('\0') if n]
     model = read_text('/proc/device-tree/model', '').strip('\0\n')
-    ok = COMPATIBLE in names
-    return c.result('board', ok, '%s (%s)' % (names[0] if names else 'no device tree', model or 'no model')
-                    + ('' if ok else '; this converter is tested only on ' + COMPATIBLE))
+    known = [n for n in names if n in BOARDS]
+    detail = '%s (%s)' % (names[0] if names else 'no device tree', model or 'no model')
+    if not known:
+        return c.result('board', False, detail + '; this converter knows only '
+                        + ' and '.join('%s (%s)' % (k, v[0]) for k, v in BOARDS.items()))
+    ids_dir = path(BOARD_IDS)
+    ids = sorted(os.listdir(ids_dir)) if os.path.isdir(ids_dir) else []
+    if not any(i.startswith((CARRIER_ID_PREFIX, MODULE_ID_PREFIX)) for i in ids):
+        COMPATIBLE = known[0]
+        board, DTB = BOARDS[COMPATIBLE]
+        if board == 'B01':
+            # The B01 conversion ran before this check existed.
+            return c.result('board', True, detail + ', B01; no board IDs in %s, not checked' % BOARD_IDS)
+        return c.result('board', False, detail + '; no board IDs in %s, so the carrier and module '
+                        'revisions the A02 tree needs cannot be checked' % BOARD_IDS)
+    board, text = board_from_ids(ids)
+    detail += ', board IDs: ' + text
+    if board is None:
+        return c.result('board', False, detail + '; the 5.10 device trees are for the B01 (carrier and '
+                        'module from FAB 300) and the A02 (carrier 3449-0000-200 with a FAB 200 module), '
+                        'and another pair needs other settings (patches/jp5/a02/README.md)')
+    COMPATIBLE = next(k for k, v in BOARDS.items() if v[0] == board)
+    DTB = BOARDS[COMPATIBLE][1]
+    return c.result('board', True, detail + '; %s, tree %s' % (board, DTB))
 
 
 def dpkg_version(package):
@@ -593,7 +685,7 @@ def check_kernel(c, folder):
         with open(os.path.join(folder, 'dtb', DTB), 'rb') as f:
             data = f.read()
         if data[:4] != b'\xd0\x0d\xfe\xed' or COMPATIBLE.encode() not in data:
-            problems.append('dtb/%s is not the Nano B01 device tree' % DTB)
+            problems.append('dtb/%s is not the Nano %s device tree' % (DTB, BOARDS[COMPATIBLE][0]))
     except OSError:
         problems.append('no dtb/%s' % DTB)
     dep = os.path.join(folder, 'modules/lib/modules', KERNEL_RELEASE, 'modules.dep')
@@ -869,7 +961,7 @@ def print_plan(source, target, args):
         p = layout[n]
         size = 'to the end' if n == 1 and target.get('image') else human(p['size'] * SECTOR)
         say('   p%-2d %-8s start %9d  %10s  %s' % (n, p['name'], p['start'], size,
-                                                 'new ext4, Ubuntu 26.04' if n == 1 else 'copied'))
+                                                 'new ext4, Ubuntu 24.04' if n == 1 else 'copied'))
     say('2. Downloaded to the new card, each checked by signature or SHA-256:')
     downloads = [(what, host, downloads_kernel(args) if now is None else now) for what, host, now in DOWNLOADS]
     for what, host, now in downloads:
@@ -893,11 +985,12 @@ def print_plan(source, target, args):
                                      '' if args.copy_ssh_host_keys else ': not copied (new keys are made)'))
     owner = owner_account(accounts())
     say('4. The new card\'s first boot installs Ubuntu\'s packages on the 5.10 kernel, creates')
-    say('   the accounts and restarts into Ubuntu 26.04 with SSH and the network profiles above.')
+    say('   the accounts and restarts into Ubuntu 24.04 with SSH and the network profiles above.')
     say('5. Its next boot (stage 2, a systemd service, no network needed) builds the NVIDIA')
     say('   packages as %s, installs them, checks the GPU stack, sets up the desktops and' % owner)
-    say('   restarts into the login screen. On this project\'s Nano the first boot took about')
-    say('   10 minutes and this one about 70 (2026-10-22).')
+    say('   restarts into the login screen. On this project\'s Nano, with Ubuntu 26.04, the')
+    say('   first boot took about 10 minutes and this one about 70 (2026-10-22); 24.04 is not')
+    say('   timed yet.')
     if nvidia_downloads():
         say()
         say('NVIDIA\'s packages are downloaded from NVIDIA under NVIDIA\'s terms:')
@@ -1137,8 +1230,32 @@ def wait_for(node, seconds=20):
     raise Failed('%s did not appear' % node)
 
 
+# A download that fails on the network is tried again, after 10, 20 and 30
+# seconds: on an A02 (2026-11-28) one read timed out during NVIDIA's 83
+# packages, and a run that stops there starts over. A file that does not match
+# its SHA-256, or a request the server refuses (4xx), is not tried again.
+DOWNLOAD_TRIES = 4
+
+
 def download(url, dest, sha256):
-    """Fetch url to dest over HTTPS and check its SHA-256."""
+    """Fetch url to dest over HTTPS and check its SHA-256, trying a network failure again."""
+    for attempt in range(1, DOWNLOAD_TRIES + 1):
+        try:
+            return download_once(url, dest, sha256)
+        except urllib.error.HTTPError as e:
+            if e.code < 500 or attempt == DOWNLOAD_TRIES:
+                raise
+            problem = e
+        except (urllib.error.URLError, http.client.HTTPException, OSError) as e:
+            if attempt == DOWNLOAD_TRIES:
+                raise
+            problem = e
+        say('  %s: %s; trying again (%d of %d)' % (url, problem, attempt + 1, DOWNLOAD_TRIES))
+        log.record('download failed, trying again: %s: %s' % (url, problem))
+        time.sleep(10 * attempt)
+
+
+def download_once(url, dest, sha256):
     tmp = dest + '.part'
     h = hashlib.sha256()
     req = urllib.request.Request(url, headers={'User-Agent': 'nano26-convert'})
@@ -1161,9 +1278,9 @@ def ubuntu_base(app):
     os.unlink(tarball)
     os.chmod(app, 0o755)              # _apt must be able to traverse the root
     with open(os.path.join(app, 'etc/os-release')) as f:
-        if 'VERSION_ID="26.04"' not in f.read():
-            raise Failed('the base is not Ubuntu 26.04')
-    say('  Ubuntu Base 26.04.1 checked (SHA-256) and extracted')
+        if 'VERSION_ID="24.04"' not in f.read():
+            raise Failed('the base is not Ubuntu 24.04')
+    say('  Ubuntu Base 24.04.5 checked (SHA-256) and extracted')
 
 
 class Mounts:
@@ -1220,8 +1337,8 @@ def download_packages(app):
     in_root(app, 'apt-get', '--yes', '--download-only', '--no-install-recommends', 'install',
             *(BOOT_PACKAGES + stage2_packages()))
     debs = [d for d in os.listdir(os.path.join(app, 'var/cache/apt/archives')) if d.endswith('.deb')]
-    if not any(d.startswith('systemd_259') for d in debs):
-        raise Failed('apt did not fetch systemd 259')
+    if not any(d.startswith('systemd_255') for d in debs):
+        raise Failed('apt did not fetch systemd 255')
     firmware = os.path.join(app, STATE, 'firmware')
     os.makedirs(firmware)
     in_root(app, 'sh', '-c', 'cd /%s/firmware && apt-get download "$@"' % STATE, 'sh', *FIRMWARE_PACKAGES)
@@ -1443,6 +1560,20 @@ def install_kernel(app, kernel, partuuid):
     boot = os.path.join(app, 'boot/jp5')
     copy_file(os.path.join(kernel, 'Image'), os.path.join(boot, 'Image'), 0o644)
     copy_file(os.path.join(kernel, 'dtb', DTB), os.path.join(boot, DTB), 0o644)
+    # The board's variants (SPI, CAN, camera...), not booted; arm-u26-dtb.sh
+    # tries one for one boot, checked against the SHA-256 the build gave it.
+    sums = {}
+    with open(os.path.join(kernel, 'SHA256SUMS')) as f:
+        for line in f:
+            digest, name = line.rstrip('\n').split('  ', 1)
+            sums[name] = digest
+    stem = DTB[:-len('.dtb')] + '-'
+    variants = sorted(n for n in os.listdir(os.path.join(kernel, 'dtb'))
+                      if n.startswith(stem) and n.endswith('.dtb'))
+    for name in variants:
+        copy_file(os.path.join(kernel, 'dtb', name), os.path.join(boot, name), 0o644)
+    write_file(os.path.join(app, DTB_VARIANTS),
+               ''.join('%s  %s\n' % (sums['dtb/' + n], n) for n in variants))
     with open(path('/' + XUSB), 'rb') as f:
         xusb = f.read()
     with open(os.path.join(boot, 'initrd-firmware.cpio'), 'wb') as f:
@@ -1453,12 +1584,12 @@ def install_kernel(app, kernel, partuuid):
     shutil.copytree(os.path.join(kernel, 'modules/lib/modules', KERNEL_RELEASE), modules, symlinks=True)
     append = APPEND % partuuid
     write_file(os.path.join(app, 'boot/extlinux/extlinux.conf'), EXTLINUX % {
-        'label': 'first-boot', 'menu': 'Ubuntu 26.04 first boot (installs, then restarts)',
+        'label': 'first-boot', 'menu': 'Ubuntu 24.04 first boot (installs, then restarts)',
         'dtb': DTB, 'append': append + ' init=' + FIRST_BOOT})
     write_file(os.path.join(app, STATE, 'extlinux.conf'), EXTLINUX % {
-        'label': 'u26', 'menu': 'Ubuntu 26.04 (5.10 kernel)', 'dtb': DTB, 'append': append})
-    say('  kernel %s with its device tree, initrd and modules; extlinux.conf boots the first boot'
-        % KERNEL_RELEASE)
+        'label': 'u26', 'menu': 'Ubuntu 24.04 (5.10 kernel)', 'dtb': DTB, 'append': append})
+    say('  kernel %s with its device tree (%s, %d variants beside it), initrd and modules; '
+        'extlinux.conf boots the first boot' % (KERNEL_RELEASE, BOARDS[COMPATIBLE][0], len(variants)))
 
 
 def prepare_first_boot(app, fs_uuid):
@@ -1595,7 +1726,19 @@ def stage1(source, target, args):
         if 'image' in target:
             node = m.loop(where, layout[1]['start'] * SECTOR, layout[1]['size'] * SECTOR)
         else:
-            run('blockdev', '--rereadpt', where)
+            # udev reads the card's partitions after each write to it; while it does,
+            # the kernel refuses to reread the table (EBUSY, as on an A02 on
+            # 2026-11-28, with nothing mounted). Let udev finish, and try again.
+            for attempt in range(1, 6):
+                run('udevadm', 'settle', quiet=True)
+                try:
+                    run('blockdev', '--rereadpt', where, quiet=attempt < 5)
+                    break
+                except Failed:
+                    if attempt == 5:
+                        raise
+                    log.record('the kernel did not reread %s\'s table yet, try %d of 5' % (where, attempt + 1))
+                    time.sleep(2)
             run('udevadm', 'settle', quiet=True)
             node = wait_for(where + '1')
             sysfs = '/sys/class/block/%s1/' % target['name']
@@ -1607,7 +1750,7 @@ def stage1(source, target, args):
         os.makedirs(app, mode=0o700, exist_ok=True)
         m.mount('-t', 'ext4', '-o', 'noatime', node, app)
 
-        say('STEP 2/%d Ubuntu 26.04 base' % steps)
+        say('STEP 2/%d Ubuntu 24.04 base' % steps)
         ubuntu_base(app)
         chroot_setup(app, m)
 
@@ -1703,7 +1846,7 @@ def main():
                               os.path.abspath(sys.argv[0])] + sys.argv[1:])
 
     record = open_record()
-    say('nano26-convert: JetPack 4.6.6 to Ubuntu 26.04 on the 5.10 kernel')
+    say('nano26-convert: JetPack 4.6.6 to Ubuntu 24.04 on the 5.10 kernel')
     c = Check()
     c.result('root', os.geteuid() == 0 or args.root != '/', 'uid %d' % os.geteuid())
     check_board(c)
@@ -1764,11 +1907,11 @@ def main():
                 say('     reader and write %s to the whole card with balenaEtcher (or dd).'
                     % os.path.basename(image))
                 say('     That replaces JetPack 4 on it.')
-                say('  3. Put the card back in the Nano and power on. Its first boot grows Ubuntu 26.04')
+                say('  3. Put the card back in the Nano and power on. Its first boot grows Ubuntu 24.04')
                 say('     to the whole card and installs its packages,')
             else:
                 say('The new card is ready. Shut down (sudo poweroff), move it from the reader to the')
-                say('Nano\'s card slot and power on. Its first boot installs Ubuntu 26.04\'s packages,')
+                say('Nano\'s card slot and power on. Its first boot installs Ubuntu 24.04\'s packages,')
             say('shown on the HDMI screen, and restarts by itself. The next boot builds and checks')
             say('the GPU stack (stage 2; a text login and SSH work meanwhile, as before) and')
             say('restarts into the desktop\'s login screen; /var/log/nano26/report.txt says what')

@@ -1,6 +1,6 @@
 // C functions over TensorRT's runtime for yolo-cam.py, which loads this
 // library with ctypes: TensorRT's Python bindings are not built for Ubuntu
-// 26.04's Python. They load a serialized engine (trtexec --saveEngine),
+// 24.04's Python. They load a serialized engine (trtexec --saveEngine),
 // describe its bindings and run it on host buffers.
 //
 // Built by setup-yolo.sh on the Nano for the default TensorRT, against its

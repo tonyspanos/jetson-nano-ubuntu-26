@@ -1,0 +1,66 @@
+// SPDX-License-Identifier: GPL-2.0-only
+/*
+ * The A02 5.10 device tree with its one CSI camera connector on, for
+ * a Raspberry Pi camera v2 (Sony IMX219), the sensor NVIDIA's A02 tree
+ * describes (on the VI's own I2C bus at 0x10, CSI port A, two lanes, reset on
+ * GPIO PS7).
+ *
+ * The B01 file turns the whole camera path off. 5.10 builds every piece of
+ * it for Tegra210, by default:
+ * - NVIDIA's VI driver (nvidia/drivers/media/platform/tegra/vi, nvhost-vi,
+ *   VIDEO_TEGRA_VI) with its VI2 and CSI2 capture code;
+ * - the camera platform driver (TEGRA_CAMERA_PLATFORM);
+ * - MIPI pad calibration (TEGRA_MIPI_CAL, nvidia,tegra210-mipical);
+ * - the VI bus clock (vi_v4l2.cbus);
+ * - the IMX219 driver (nv_imx219, CONFIG_NV_VIDEO_IMX219=m).
+ * The camera's 24 MHz clock is on the camera board, so the missing CLK_OUT_3
+ * (the reason the B01 file drops host1x's camera clock defaults) does not
+ * matter for this sensor.
+ *
+ * What changes from NVIDIA's R32 nodes, for 5.10's drivers:
+ * - vi: on, behind the upstream SMMU like VIC (23 is TEGRA_SWGROUP_VI in
+ *   R35's include/dt-bindings/memory/tegra210-mc.h; the R32 header in scope
+ *   numbers it differently). Its power domain stays R32's ve-pd, which
+ *   nvhost registers on 5.10 as it does VIC's.
+ * - the VI's I2C bus: 5.10's i2c-tegra knows it as "nvidia,tegra210-i2c-vi",
+ *   with clocks named "div-clk" and "slow" and the reset "i2c". It sits in
+ *   the same VE power partition, so it takes ve-pd too.
+ * - the sensor: R35's nv_imx219 matches "sony,imx219", not R32's
+ *   "nvidia,imx219". Its modes and reset-gpios are read as R32's are.
+ * - mipical, camera-pcl and tegra-camera-platform: on again.
+ * The ISPs stay off: raw Bayer capture through V4L2 (v4l2-ctl) needs only the
+ * VI. JetPack 4's Argus (nvarguscamerasrc) also needs an ISP, which this does
+ * not turn on.
+ */
+#include "tegra210-p3448-0000-p3449-0000-a02-r35.dts"
+
+&{/host1x/vi} {
+	status = "okay";
+	iommus = <&{/memory-controller@70019000} 23>;
+};
+
+&{/host1x/i2c@546c0000} {
+	compatible = "nvidia,tegra210-i2c-vi";
+	status = "okay";
+	clocks = <&tegra_car TEGRA210_CLK_VI_I2C>, <&tegra_car TEGRA210_CLK_I2CSLOW>;
+	clock-names = "div-clk", "slow";
+	reset-names = "i2c";
+	power-domains = <&ve_pd>;
+	/delete-property/ iommus;
+};
+
+&{/host1x/i2c@546c0000/rbpcv2_imx219_a@10} {
+	compatible = "sony,imx219";
+};
+
+&{/mipical} {
+	status = "okay";
+};
+
+&{/camera-pcl} {
+	status = "okay";
+};
+
+&{/tegra-camera-platform} {
+	status = "okay";
+};

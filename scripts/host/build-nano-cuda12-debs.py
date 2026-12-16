@@ -34,7 +34,9 @@ folders into CUDA 12.6's, its headers without their _v9 suffix, the names
 they include each other by.
 
 Two changes let nvcc 12.6 compile on Ubuntu 26.04's glibc 2.43, as CUDA
-11.4's nvcc needed on the Nano (2026-10-15):
+11.4's nvcc needed on the Nano (2026-10-15). On Ubuntu 24.04's glibc 2.39 the
+first stays off (it applies from glibc 2.41) and the second, for glibc 2.38
+and later, applies; neither is yet measured on 24.04:
 crt/math_functions.h declares sinpi, cospi, rsqrt and their float forms
 noexcept, as glibc 2.41 and later declare them; and nano-glibc/bits/
 math-vector.h, put on nvcc's include path by a line added to bin/
@@ -107,13 +109,13 @@ KEEP_ARCHIVES = {'libcudart_static.a', 'libcudadevrt.a', 'libculibos.a', 'libcuf
 # glibc 2.41 (sinpi, cospi) and 2.42 (rsqrt) declare these noexcept; CUDA 11.4's
 # extern declarations of all six clashed with glibc 2.43 on the Nano (2026-10-15).
 NOEXCEPT = ['sinpi', 'sinpif', 'cospi', 'cospif', 'rsqrt', 'rsqrtf']
-UBUNTU_LIBS = {  # library: Ubuntu 26.04 package
+UBUNTU_LIBS = {  # library: Ubuntu 24.04 package
     'libc.so.6': 'libc6', 'libm.so.6': 'libc6', 'libdl.so.2': 'libc6', 'libpthread.so.0': 'libc6',
     'librt.so.1': 'libc6', 'libutil.so.1': 'libc6', 'libresolv.so.2': 'libc6',
     'ld-linux-aarch64.so.1': 'libc6', 'libstdc++.so.6': 'libstdc++6', 'libgcc_s.so.1': 'libgcc-s1',
     'libatomic.so.1': 'libatomic1', 'libz.so.1': 'zlib1g',
 }
-GLIBC = (2, 43)  # Ubuntu 26.04's
+GLIBC = (2, 39)  # Ubuntu 24.04's
 # JetPack 5's GPU libraries (libnvrm_gpu and the like), which the 12.2 driver
 # (and only it) loads from the installed nano-l4t R35.6 set, as in the probe.
 DRIVER_SET = re.compile(r'libnv[A-Za-z0-9_]*\.so(\.[0-9]+)*$')
@@ -152,10 +154,12 @@ exec "$@"
 NOEXCEPT_HEADER = """\
 /* nano-cuda12-dev: glibc 2.41 and later declare sinpi, cospi, rsqrt and their
    float forms noexcept, and g++ rejects this header's declarations of them
-   without it. Compile with -DNANO_CUDA12_ORIGINAL_MATH for NVIDIA's original
+   without it. Only with glibc 2.41 or later: before, NVIDIA's declarations
+   stay. Compile with -DNANO_CUDA12_ORIGINAL_MATH for NVIDIA's original
    declarations. */
 #if !defined(__NANO_GLIBC_NOEXCEPT)
-#if defined(__cplusplus) && !defined(NANO_CUDA12_ORIGINAL_MATH)
+#if defined(__cplusplus) && !defined(NANO_CUDA12_ORIGINAL_MATH) \
+    && defined(__GLIBC__) && (__GLIBC__ > 2 || (__GLIBC__ == 2 && __GLIBC_MINOR__ >= 41))
 #define __NANO_GLIBC_NOEXCEPT noexcept (true)
 #else
 #define __NANO_GLIBC_NOEXCEPT
@@ -430,8 +434,8 @@ class Data:
 
 
 def scan(stage, packages, lines):
-    """Check every ELF file: arm64, glibc no newer than 26.04's, and every library
-    it links found in the packages, in Ubuntu 26.04 (UBUNTU_LIBS) or, for the
+    """Check every ELF file: arm64, glibc no newer than 24.04's, and every library
+    it links found in the packages, in Ubuntu 24.04 (UBUNTU_LIBS) or, for the
     12.2 driver's libnv* libraries, in the installed driver set. Returns each
     package's Ubuntu dependencies, the newest glibc version needed, and whether
     a library was not found (UNRESOLVED lines)."""
@@ -467,7 +471,7 @@ def scan(stage, packages, lines):
         if need != '-':
             version = tuple(map(int, need[6:].split('.')))
             if version > GLIBC:
-                fail(f'/{dest} needs {need}, newer than Ubuntu 26.04 has')
+                fail(f'/{dest} needs {need}, newer than Ubuntu 24.04 has')
             glibc[package] = max(glibc[package], version)
         lines.append(f"/{dest} [{package}] soname={info['soname'] or '-'} glibc={need} "
                      f"needed={' '.join(info['needed']) or '-'}")
@@ -550,7 +554,7 @@ def build_deb(stage, package, version, out):
 
 def readme(package, cuda, minor, sources, version):
     lines = [f'{package} {version}', '',
-             'Built by scripts/host/build-nano-cuda12-debs.py (jetson-ubuntu-26) for Ubuntu 26.04',
+             'Built by scripts/host/build-nano-cuda12-debs.py (jetson-ubuntu-26) for Ubuntu 24.04',
              "on the Jetson Nano's JetPack 5 kernel, beside the system's CUDA 11.4. Files from:"]
     lines += [f'  {name} {entry["Version"]} (sha256 {entry["SHA256"]})' for name, entry in sources]
     if package == 'nano-cuda12':
@@ -734,7 +738,7 @@ def build(args, out, work):
             f'CUDA 12.{minor} compiler, headers and link names for Jetson Nano (nano-cuda12)',
             f' CUDA 12.{minor}\'s nvcc and tools, and the headers and link names of its\n'
             f' libraries and cuDNN 9, in /{cuda}, with two header changes for\n'
-            f' glibc 2.43. Build with nano-cuda12 nvcc -ccbin g++-11 -arch=sm_53.\n',
+            f' newer glibc. Build with nano-cuda12 nvcc -ccbin g++-11 -arch=sm_53.\n',
             'Suggests: g++-11\n')
     staged = work / 'debs'
     staged.mkdir()

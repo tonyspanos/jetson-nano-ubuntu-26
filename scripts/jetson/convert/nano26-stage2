@@ -46,7 +46,7 @@ export PATH=/usr/sbin:/usr/bin:/sbin:/bin LC_ALL=C HOME=/root DEBIAN_FRONTEND=no
 KERNEL=5.10.216-tegra
 NANO_L4T=35.6.5-20260701022834+u26.1
 XSERVER='/usr/lib/nano-xorg/Xorg -nolisten tcp -modulepath /usr/lib/nano-xorg/modules -config /etc/X11/nano-xorg.conf -configdir /etc/X11/nano-xorg.conf.d'
-WALLPAPER=/usr/share/backgrounds/Resolute_Raccoon_Wallpaper_Dimmed_3840x2160.png
+WALLPAPER=/usr/share/backgrounds/Numbat_wallpaper_dimmed_3480x2160.png
 FAVORITES="['application://nemo.desktop', 'application://xfce4-terminal.desktop', \
 'application://org.xfce.mousepad.desktop', 'application://unity-control-center.desktop', \
 'unity://running-apps', 'unity://expo-icon', 'unity://devices']"
@@ -184,7 +184,7 @@ step_l4t_install() {
     done
     say "${#debs[@]} packages: the nano-l4t driver set and both video converters, CUDA 11.4's libraries, cuDNN 8.6 and TensorRT 8.5; ${#todo[@]} to install"
     if (( ${#todo[@]} )); then
-        # No --no-download: with it apt 3.2 refuses .deb files ("Pathname to
+        # No --no-download: with it 26.04's apt 3.2 refuses .deb files ("Pathname to
         # install is not absolute"). The plan check below keeps it offline.
         apt=(apt-get --no-install-recommends -o Dpkg::Options::=--force-confold)
         "${apt[@]}" -s install "${todo[@]}" > "$build/plan.txt" 2>&1 \
@@ -296,7 +296,7 @@ greeter-hide-users=false
 EOF
     cat > /etc/lightdm/lightdm.conf.d/60-jetson-gpu.conf <<EOF
 # The GPU desktop: X server 1.20 with NVIDIA's X driver (nano-l4t-x11).
-# Remove this file to go back to 26.04's X server on the framebuffer.
+# Remove this file to go back to 24.04's X server on the framebuffer.
 [Seat:*]
 xserver-command=$XSERVER
 EOF

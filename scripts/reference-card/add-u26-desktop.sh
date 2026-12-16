@@ -24,10 +24,10 @@ NAME=UBUNTU26
 PACKAGES=(xfce4 lightdm lightdm-gtk-greeter xfce4-terminal xserver-xorg-core
     xserver-xorg-input-libinput xserver-xorg-video-fbdev xserver-xorg-input-evdev
     dbus-user-session fonts-ubuntu yaru-theme-gtk yaru-theme-icon
-    ubuntu-wallpapers-resolute mousepad x11-utils
+    ubuntu-wallpapers-noble mousepad x11-utils
     polkitd xdg-user-dirs xdg-utils xfce4-notifyd
     systemd-zram-generator)
-WALLPAPER=/usr/share/backgrounds/Resolute_Raccoon_Wallpaper_Dimmed_3840x2160.png
+WALLPAPER=/usr/share/backgrounds/Numbat_wallpaper_dimmed_3480x2160.png
 
 die() { printf 'U26_DESKTOP=FAIL: %s\n' "$*" >&2; exit 1; }
 [[ $# -eq 0 ]] || { printf 'Usage: sudo bash %s\n' "$0" >&2; exit 2; }

@@ -1,0 +1,10 @@
+// SPDX-License-Identifier: GPL-2.0-only
+/*
+ * The B01 5.10 device tree with the 40-pin header's SPI pins routed to SPI1
+ * and SPI2 (tegra210-p3449-0000-r35-hdr40-spi.dtsi). Not installed by the
+ * converter: try it for one boot with scripts/jetson/arm-u26-kernel.sh, passing
+ * this device tree and the Image u26 boots. Status: compiled on a PC
+ * (2026-11-28); not booted on a Nano.
+ */
+#include "tegra210-p3448-0000-p3449-0000-b00-r35.dts"
+#include "tegra210-p3449-0000-r35-hdr40-spi.dtsi"

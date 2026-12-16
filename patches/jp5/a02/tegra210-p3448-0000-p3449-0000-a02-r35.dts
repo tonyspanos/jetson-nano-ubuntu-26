@@ -1,0 +1,45 @@
+// SPDX-License-Identifier: GPL-2.0-only
+/*
+ * The Jetson Nano A02 developer kit: the p3448-0000 module at FAB 200 (board
+ * ID 3448-0000-200, NVIDIA's revision A02) on the A02 carrier (p3449-0000
+ * rev A02, board ID 3449-0000-200), for the L4T R35.6 (JetPack 5) 5.10
+ * kernel. Built by build-jp5-kernel.sh and installed by the converter when
+ * the board IDs say so; compiled on a PC (2026-11-28), not booted yet.
+ *
+ * NVIDIA's R32.7.6 A02 description, compiled with LINUX_VERSION=510, with
+ * everything the B01 file (../tegra210-p3448-0000-p3449-0000-b00-r35.dts)
+ * changes for 5.10, less the B01's dual-camera I2C mux, plus the A02
+ * carrier's own plugin-manager fragment below. Of the B01 file's module
+ * fragments, 0 and 1 apply as they are, and NANO_R35_MODULE_FAB200 swaps 13
+ * (modules from FAB 300) for 9 (modules before FAB 300), as the 4.9 kernel
+ * does on this module (README.md here). A FAB 300 or later module on this
+ * carrier would need 13; the converter refuses it.
+ *
+ * The compatible string stays NVIDIA's "nvidia,p3449-0000-a02+p3448-0000-a02",
+ * which arm-u26-kernel.sh matches against the running board.
+ */
+#define NANO_R35_BOARD_INCLUDED
+#define NANO_R35_NO_CAM_I2CMUX
+#define NANO_R35_MODULE_FAB200
+#include "tegra210-p3448-0000-p3449-0000-a02.dts"
+#include "tegra210-p3448-0000-p3449-0000-b00-r35.dts"
+
+/*
+ * Plugin-manager fragment@5 (ids 3449-0000-100 and 3449-0000-200), which the
+ * 4.9 kernel applies on A01 and A02 carriers: the onboard USB hub's enable
+ * regulator (vdd-usb-hub-en) gets its GPIO, PA6 active high, and becomes the
+ * hub port's VBUS supply, and the system-suspend GPIO is off. On the B01 none
+ * of this applies. Without it, nothing in 5.10 would drive PA6.
+ */
+&{/gpio@6000d000/system-suspend-gpio} {
+	status = "disabled";
+};
+
+&{/regulators/regulator@9} {
+	gpio = <&gpio TEGRA_GPIO(A, 6) 0>;
+	enable-active-high;
+};
+
+&{/xusb_padctl@7009f000/ports/usb2-1} {
+	vbus-supply = <&{/regulators/regulator@9}>;
+};

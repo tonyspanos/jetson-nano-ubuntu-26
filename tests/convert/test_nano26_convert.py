@@ -83,10 +83,24 @@ def make_source(path, size=32 * GIB):
                                      universal_newlines=True, check=True).stdout)['partitiontable']
 
 
+BOARD_IDS = '/proc/device-tree/chosen/plugin-manager/ids'
+A02 = b'nvidia,p3449-0000-a02+p3448-0000-a02\0nvidia,jetson-nano\0nvidia,tegra210\0'
+
+
+def set_board_ids(root, ids):
+    ids_dir = os.path.join(root, BOARD_IDS.lstrip('/'))
+    shutil.rmtree(ids_dir, ignore_errors=True)
+    os.makedirs(ids_dir)
+    for board_id in ids:
+        write(root, BOARD_IDS + '/' + board_id, b'\0')
+
+
 def make_root(root):
     write(root, '/proc/device-tree/compatible',
           b'nvidia,p3449-0000-b00+p3448-0000-b00\0nvidia,jetson-nano\0nvidia,tegra210\0')
     write(root, '/proc/device-tree/model', b'NVIDIA Jetson Nano Developer Kit\0')
+    # The firmware's board IDs: property names under /chosen/plugin-manager/ids.
+    set_board_ids(root, ['3448-0000-400', '3449-0000-400'])
     write(root, '/etc/nv_tegra_release',
           '# R32 (release), REVISION: 7.6, GCID: 38171779, BOARD: t210ref, EABI: aarch64, DATE: Tue Nov  5 07:46:14 UTC 2024\n')
     write(root, '/var/lib/dpkg/status', '\n\n'.join([
@@ -141,9 +155,14 @@ def make_root(root):
 
 KERNEL = '5.10.216-tegra'
 DTB = 'tegra210-p3448-0000-p3449-0000-b00-r35.dtb'
+A02_DTB = 'tegra210-p3448-0000-p3449-0000-a02-r35.dtb'
+# Each board's tree and two of its variants, as build-jp5-kernel.sh names them.
+DTBS = {DTB: b'b00', 'tegra210-p3448-0000-p3449-0000-b00-r35-spi.dtb': b'b00',
+        A02_DTB: b'a02', 'tegra210-p3448-0000-p3449-0000-a02-r35-can.dtb': b'a02',
+        'tegra210-p3448-0000-p3449-0000-a02-r35-camera.dtb': b'a02'}
 
 
-def make_kernel(folder, release=KERNEL):
+def make_kernel(folder, release=KERNEL, dtbs=DTBS):
     """A stand-in for build-jp5-kernel.sh's out/: the files the converter checks and copies."""
     image = bytearray(4096)
     image[56:60] = b'ARM\x64'
@@ -151,7 +170,9 @@ def make_kernel(folder, release=KERNEL):
               '#35 SMP PREEMPT Tue Sep 16 12:00:00 UTC 2026\n' % release).encode().ljust(160, b'\0')
     image[1024:1024 + len(banner)] = banner
     write(folder, 'Image', bytes(image))
-    write(folder, 'dtb/' + DTB, b'\xd0\x0d\xfe\xed' + b'\0' * 60 + b'nvidia,p3449-0000-b00+p3448-0000-b00\0')
+    for name, board in dtbs.items():
+        write(folder, 'dtb/' + name, b'\xd0\x0d\xfe\xed' + b'\0' * 60
+              + b'nvidia,p3449-0000-%s+p3448-0000-%s\0' % (board, board) + name.encode())
     mods = 'modules/lib/modules/%s/' % release
     write(folder, mods + 'kernel/drivers/video/tegra/nvmap/nvmap.ko', b'stand-in nvmap')
     write(folder, mods + 'kernel/drivers/gpu/nvgpu/nvgpu.ko', b'stand-in nvgpu')
@@ -402,6 +423,38 @@ def mirror_test(tmp, root, plan):
         report('CUDA 12 builder reads the copy', False, e)
 
 
+def install_kernel_test(tmp, root, kernel):
+    """install_kernel on an A02 running the B01's tree: its own tree booted, its variants beside it, none of the B01's."""
+    mod = load_tool()
+    mod.ROOT = root
+    c = mod.Check()
+    mod.check_board(c)
+    app = os.path.join(tmp, 'app-a02')
+    os.makedirs(app)
+    chown = os.chown
+    if os.geteuid() != 0:  # the converter gives root the files; a test user cannot
+        os.chown = lambda *args, **kwargs: None
+    try:
+        mod.install_kernel(app, kernel, '00000000-0000-0000-0000-000000000000')
+    finally:
+        os.chown = chown
+    boot = os.path.join(app, 'boot/jp5')
+    have = sorted(n for n in os.listdir(boot) if n.endswith('.dtb'))
+    want = [A02_DTB, 'tegra210-p3448-0000-p3449-0000-a02-r35-camera.dtb',
+            'tegra210-p3448-0000-p3449-0000-a02-r35-can.dtb']
+    sums = {}
+    for line in open(os.path.join(kernel, 'SHA256SUMS')):
+        digest, name = line.rstrip('\n').split('  ', 1)
+        sums[name] = digest
+    listed = open(os.path.join(app, 'boot/jp5/variants.sha256')).read()
+    expected = ''.join('%s  %s\n' % (sums['dtb/' + n], n) for n in sorted(want[1:]))
+    conf = open(os.path.join(app, 'boot/extlinux/extlinux.conf')).read()
+    u26 = open(os.path.join(app, 'var/lib/nano26/extlinux.conf')).read()
+    ok = (have == sorted(want) and listed == expected and 'FDT /boot/jp5/%s\n' % A02_DTB in conf
+          and 'FDT /boot/jp5/%s\n' % A02_DTB in u26 and 'b00' not in conf + u26)
+    report('A02 install: tree and variants', ok, '' if ok else '%s %r' % (have, listed))
+
+
 def heredocs(text):
     """{file name: body} of the cat > FILE <<EOF and python3 - <<PY blocks in a bash script."""
     out = {}
@@ -560,7 +613,49 @@ def main():
 
         variant('2GB Nano refused', lambda r: write(r, '/proc/device-tree/compatible',
                 b'nvidia,p3541-0000+p3448-0003\0nvidia,jetson-nano-2gb\0nvidia,tegra210\0'), 1,
-                ['CHECK board    FAIL', 'tested only on nvidia,p3449-0000-b00+p3448-0000-b00'])
+                ['CHECK board    FAIL', 'knows only nvidia,p3449-0000-b00+p3448-0000-b00 (B01) and '
+                 'nvidia,p3449-0000-a02+p3448-0000-a02 (A02)'])
+        variant('B01 board IDs checked', lambda r: None, 0,
+                ['CHECK board    PASS', 'board IDs: carrier 3449-0000-400, module 3448-0000-400; B01, tree ' + DTB])
+        variant('B01 without board IDs', lambda r: shutil.rmtree(os.path.join(r, BOARD_IDS.lstrip('/'))), 0,
+                ['CHECK board    PASS', 'B01; no board IDs in ' + BOARD_IDS + ', not checked'])
+        variant('B01 old module refused', lambda r: set_board_ids(r, ['3448-0000-200', '3449-0000-400']), 1,
+                ['CHECK board    FAIL', 'carrier 3449-0000-400, module 3448-0000-200',
+                 'another pair needs other settings'])
+        variant('A00 carrier refused', lambda r: set_board_ids(r, ['3448-0000-200', '3449-0000-000']), 1,
+                ['CHECK board    FAIL', 'carrier 3449-0000-000, module 3448-0000-200'])
+
+        def a02(ids, compatible=None):
+            def change(r):
+                if compatible:
+                    write(r, '/proc/device-tree/compatible', compatible)
+                set_board_ids(r, ids)
+            return change
+        # The project's A02 as JetPack 4.6 boots it (2026-11-28): the B01's
+        # tree, and the firmware's IDs, with the node's own two entries.
+        a02_ids = ['3448-0000-200', '3449-0000-200', 'connection', 'name']
+        variant('A02 by its IDs under its own tree', a02(a02_ids, A02), 0,
+                ['CHECK board    PASS', 'nvidia,p3449-0000-a02+p3448-0000-a02 (NVIDIA Jetson Nano Developer Kit), '
+                 'board IDs: carrier 3449-0000-200, module 3448-0000-200; A02, tree ' + A02_DTB])
+        variant('A02 newer module refused', a02(['3448-0000-400', '3449-0000-200']), 1,
+                ['CHECK board    FAIL', 'carrier 3449-0000-200, module 3448-0000-400',
+                 'the A02 (carrier 3449-0000-200 with a FAB 200 module)'])
+        variant('A02 without board IDs refused', a02([], A02), 1,
+                ['CHECK board    FAIL', 'no board IDs in ' + BOARD_IDS, 'cannot be checked'])
+        r_a02 = os.path.join(tmp, 'root-A02')
+        shutil.copytree(root, r_a02, symlinks=True)
+        a02(a02_ids)(r_a02)
+        expect('A02 by its IDs under the B01 tree, with its own tree',
+               run(r_a02, source, '--target', '/dev/sda', '--dry-run', '--offline', '--kernel', kernel), 0,
+               ['CHECK board    PASS', 'nvidia,p3449-0000-b00+p3448-0000-b00 (NVIDIA Jetson Nano Developer Kit), '
+                'board IDs: carrier 3449-0000-200, module 3448-0000-200; A02, tree ' + A02_DTB,
+                'CHECK kernel   PASS', 'NANO26_CHECKS=PASS'])
+        k_b01 = os.path.join(tmp, 'kernel-b01-only')
+        make_kernel(k_b01, dtbs={DTB: b'b00'})
+        expect('A02 needs its tree in the kernel', run(r_a02, source, '--target', '/dev/sda', '--dry-run',
+                                                       '--offline', '--kernel', k_b01), 1,
+               ['CHECK kernel   FAIL', 'no dtb/' + A02_DTB])
+        install_kernel_test(tmp, r_a02, kernel)
         variant('JetPack 4.6.1 refused', lambda r: write(r, '/etc/nv_tegra_release',
                 '# R32 (release), REVISION: 7.1, GCID: 1, BOARD: t210ref\n'), 1,
                 ['CHECK l4t      FAIL  L4T R32.7.1', 'update to JetPack 4.6.6'])

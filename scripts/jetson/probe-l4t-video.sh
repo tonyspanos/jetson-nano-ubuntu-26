@@ -6,7 +6,7 @@
 # Usage: bash probe-l4t-video.sh INPUTS_DIR
 #        bash probe-l4t-video.sh --installed [r32|r35]
 #
-# Run as the owner's ordinary account, without sudo, on Ubuntu 26.04
+# Run as the owner's ordinary account, without sudo, on Ubuntu 24.04
 # under the 5.10 kernel, with the nano-l4t packages (L4T R35.6's driver set)
 # installed and Ubuntu's GStreamer tools and base plugins:
 #   sudo apt install --no-install-recommends gstreamer1.0-tools gstreamer1.0-plugins-base
@@ -179,7 +179,7 @@ else
 fi
 [[ $(id -u) -ne 0 ]] || die 'run this as the ordinary account, not with sudo'
 . /etc/os-release
-[[ ${VERSION_ID:-} == 26.04 ]] || die "needs Ubuntu 26.04 (this is ${PRETTY_NAME:-unknown})"
+[[ ${VERSION_ID:-} == 24.04 ]] || die "needs Ubuntu 24.04 (this is ${PRETTY_NAME:-unknown})"
 [[ $(uname -r) == "$KERNEL" ]] || die "needs the $KERNEL kernel (this is $(uname -r))"
 driver=$(dpkg-query -W -f '${Version}' nano-l4t-core 2> /dev/null)
 [[ $driver == 35.6.* ]] || die "needs the nano-l4t R35.6 driver set (nano-l4t-core is ${driver:-not installed})"

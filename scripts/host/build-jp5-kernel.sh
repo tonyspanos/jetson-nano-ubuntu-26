@@ -132,18 +132,24 @@ grep -q '^kernel/drivers/gpu/nvgpu/nvgpu.ko: kernel/drivers/video/tegra/nvmap/nv
 
 printf '== Building device trees\n'
 mkdir -p "$out/dtb" "$work/dt"
-for variant in r35 r35-gpu-smmu; do
-    name=tegra210-p3448-0000-p3449-0000-b00-$variant
+# B01 (patches/jp5) and A02 (patches/jp5/a02) carriers. r35 is the tree the
+# converter boots on each; the others are variants it installs beside it for
+# arm-u26-dtb.sh (patches/jp5/README.md, "The device tree").
+for name in b00-r35 b00-r35-gpu-smmu b00-r35-spi b00-r35-pwm b00-r35-can \
+            a02-r35 a02-r35-spi a02-r35-pwm a02-r35-camera a02-r35-can a02-r35-all; do
+    src=$patches/tegra210-p3448-0000-p3449-0000-$name.dts
+    [[ $name == a02-* ]] && src=$patches/a02/tegra210-p3448-0000-p3449-0000-$name.dts
+    name=tegra210-p3448-0000-p3449-0000-$name
     cpp -nostdinc -undef -D__DTS__ -DLINUX_VERSION=510 -x assembler-with-cpp \
         -I "$dts/nvidia/platform/t210/porg/kernel-dts" \
         -I "$dts/nvidia/platform/t210/common/kernel-dts" \
         -I "$dts/nvidia/soc/t210/kernel-dts" \
         -I "$dts/nvidia/soc/tegra/kernel-include" \
         -I "$dts/nvidia/platform/tegra/common/kernel-dts" \
-        -I "$dts/include" -I "$dts/nvidia/include" -I "$patches" \
-        "$patches/$name.dts" > "$work/dt/$name.pre.dts"
+        -I "$dts/include" -I "$dts/nvidia/include" -I "$patches" -I "$patches/a02" \
+        "$src" > "$work/dt/$name.pre.dts"
     "$kbuild/scripts/dtc/dtc" -I dts -O dtb -@ -o "$out/dtb/$name.dtb" \
-        "$work/dt/$name.pre.dts" 2> "$logs/dtc-$variant.log"
+        "$work/dt/$name.pre.dts" 2> "$logs/dtc-${name#tegra210-p3448-0000-p3449-0000-}.log"
 done
 
 printf '== Checking outputs\n'
@@ -163,12 +169,13 @@ for path in sorted(Path(sys.argv[1]).glob('*.dtb')):
     data = path.read_bytes()
     magic, size = struct.unpack('>II', data[:8])
     assert magic == 0xd00dfeed and size == len(data), path
-    assert b'nvidia,p3449-0000-b00+p3448-0000-b00' in data, path
+    board = 'a02' if '-p3449-0000-a02-' in path.name else 'b00'
+    assert b'nvidia,p3449-0000-%s+p3448-0000-%s' % (board.encode(), board.encode()) in data, path
     print(f'{path.name}: {size} bytes')
 PY
 # U-Boot copies the bootloader's EMC node, with that boot's training results,
 # into a device tree loaded from a file only if the node's phandle matches the
-# bootloader's own device tree: 0x21 in R32.7.6's Nano B01 one.
+# bootloader's own device tree: 0x21 in R32.7.6's Nano B01 and A02 ones.
 for dtb in "$out"/dtb/*.dtb; do
     emc_phandle=$("$kbuild/scripts/dtc/dtc" -I dtb -O dts "$dtb" 2>/dev/null |
         awk '/^\texternal-memory-controller@7001b000 \{/ { p = 1 }
@@ -183,7 +190,7 @@ done
     printf 'kernel=%s %s\n' "$kernel_url" "$kernel_commit"
     printf 'device_tree=%s %s\n' "$dt_url" "$dt_commit"
     printf 'patches:\n'
-    (cd "$patches" && sha256sum 0*.patch *.dts kernel-config.fragment)
+    (cd "$patches" && sha256sum 0*.patch *.dts *.dtsi a02/*.dts kernel-config.fragment)
     printf 'compiler: %s\n' "$("$cc" --version | head -n 1)"
     printf 'host_compiler: %s\n' "$("$hostcc" --version | head -n 1)"
     printf 'linker: %s\n' "$(${cross}ld --version | head -n 1)"

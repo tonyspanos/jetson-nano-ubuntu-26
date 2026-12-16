@@ -6,13 +6,13 @@
 # kernel. First it grows APP and its ext4 to the end of the card: the image
 # the converter writes is only as large as its contents. The converter itself
 # runs on JetPack 4's 4.9 kernel, where Ubuntu
-# 26.04's systemd 259 is not supported (it needs Linux 5.4 or newer), so it
+# 24.04's systemd 255 is not supported, so it
 # only downloads the packages. This script installs them here, offline from
 # the card's cache, as build-u26-root.sh did for the reference card on 5.10; then it
 # applies what the converter staged in /var/lib/nano26: the Wi-Fi firmware,
 # the accounts, the time zone and the locale. It enables nano26-stage2.service,
 # which builds and installs the GPU stack on the next boot. Last it switches
-# extlinux.conf to the everyday entry and restarts into Ubuntu 26.04's own
+# extlinux.conf to the everyday entry and restarts into Ubuntu 24.04's own
 # systemd.
 #
 # Every step can run again. If one fails, the screen and
@@ -78,7 +78,7 @@ grow_root() {
     total=$(cat "/sys/block/$disk/size")
     min=$(setting card-min)
     [ $((total * 512)) -ge "${min:-0}" ] || fail "this card has $((total * 512 / 1000000000)) GB;" \
-        "Ubuntu 26.04 with the GPU stack needs one of $((min / 1000000000)) GB or more (a 32 GB card)"
+        "Ubuntu 24.04 with the GPU stack needs one of $((min / 1000000000)) GB or more (a 32 GB card)"
     for p in /sys/block/"$disk"/*/partition; do
         [ "$(cat "${p%/partition}/start")" -le "$start" ] || fail "a partition follows the root on /dev/$disk"
     done
@@ -109,27 +109,31 @@ if [ $pid1 = 1 ]; then
     grow_root
 fi
 
-say "installing Ubuntu 26.04's packages from the card, the desktops among them (a long while, no network)"
+say "installing Ubuntu 24.04's packages from the card, the desktops among them (a long while, no network)"
 run apt-get --no-download --yes -o Dpkg::Options::=--force-confold full-upgrade
 mapfile -t packages < "$state/packages"
 run apt-get --no-download --yes --no-install-recommends -o Dpkg::Options::=--force-confold \
     install "${packages[@]}"
 version=$(systemctl --version | head -n 1)
 case $version in
-    'systemd 259'*) ;;
-    *) fail "systemd is '$version', not 259" ;;
+    'systemd 255'*) ;;
+    *) fail "systemd is '$version', not 255" ;;
 esac
 
 say 'uncompressing the Wi-Fi firmware for the 5.10 kernel'
-# Python's tarfile rather than dpkg-deb --extract: that runs 26.04's tar,
+# Python's tarfile rather than dpkg-deb --extract: that ran 26.04's tar,
 # which fails on kernels or emulators without a newer system call (found on
 # 4.9, 2026-10-12). A link that matches (Ubuntu keeps the Intel
-# names as links into intel/iwlwifi/) brings its target along.
+# names as links into intel/iwlwifi/) brings its target along. 24.04's
+# packages keep the files in /lib/firmware, 26.04's in /usr/lib/firmware;
+# both are read, and the plain files go to /usr/lib/firmware (the same
+# folder: /lib links to usr/lib).
 printf '$ firmware from %s\n' "$state"/firmware/*.deb >> "$log"
 count=$(python3 -I - "$state/firmware-patterns" "$state"/firmware/*.deb 2>> "$log" <<'PY'
 import fnmatch, os, posixpath, subprocess, sys, tarfile
 
 patterns = open(sys.argv[1]).read().split()
+prefixes = ('usr/lib/firmware/', 'lib/firmware/')
 prefix = 'usr/lib/firmware/'
 tmp = '/var/tmp/nano26-firmware.tar'
 count = 0
@@ -146,8 +150,10 @@ for deb in sys.argv[2:]:
         members = {}
         for m in tar.getmembers():
             name = posixpath.normpath(m.name)
-            if name.startswith(prefix):
-                members[name[len(prefix):]] = m
+            for p in prefixes:
+                if name.startswith(p):
+                    members[name[len(p):]] = m
+                    break
         todo = [rel for rel in members if any(fnmatch.fnmatch(plain(rel), p) for p in patterns)]
         chosen = set()
         while todo:
@@ -250,7 +256,7 @@ date -u +%Y-%m-%dT%H:%M:%SZ > "$state/first-boot.done"
 sync
 say 'NANO26_FIRST_BOOT=DONE'
 if [ $pid1 = 1 ]; then
-    say 'restarting into Ubuntu 26.04; stage 2 then builds the GPU stack'
+    say 'restarting into Ubuntu 24.04; stage 2 then builds the GPU stack'
     mount -o remount,ro / 2> /dev/null
     sync
     echo b > /proc/sysrq-trigger

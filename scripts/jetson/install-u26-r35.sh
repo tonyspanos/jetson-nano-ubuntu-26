@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Move Ubuntu 26.04 onto JetPack 5's GPU stack: CUDA 11.4 in, CUDA 10.2 out.
+# Move Ubuntu 24.04 onto JetPack 5's GPU stack: CUDA 11.4 in, CUDA 10.2 out.
 #
 # Usage, from an SSH login to the Nano (not from a terminal on its desktop):
 #   sudo bash install-u26-r35.sh INPUTS_DIR...
 #
-# Ubuntu 26.04 under the 5.10 kernel, with the nano-l4t packages from
+# Ubuntu 24.04 under the 5.10 kernel, with the nano-l4t packages from
 # L4T R32.7.6 and CUDA 10.2's libraries that build-u26-root.sh installed. The
 # INPUTS_DIRs hold the .debs pinned below, each checked against its SHA-256
 # here (any folder may hold any of them): the five nano-l4t packages that
@@ -27,7 +27,7 @@
 #
 # The boot partitions, the kernel, its modules and the QSPI are not touched.
 # Undo: apt-get install --allow-downgrades the R32.7.6 nano-l4t and CUDA 10.2
-# .debs of the 26.04 build, and purge the packages this installed.
+# .debs of the 24.04 build, and purge the packages this installed.
 # The last line is U26_R35_INSTALL=PASS or FAIL.
 set -uo pipefail
 
@@ -82,7 +82,7 @@ owner=${SUDO_USER:-}
 IFS=: read -r _ _ uid gid _ home _ < <(getent passwd "$owner") || die "no account $owner"
 [[ -d $home ]] || die "no home folder for $owner"
 . /etc/os-release
-[[ ${VERSION_ID:-} == 26.04 ]] || die "needs Ubuntu 26.04 (this is ${PRETTY_NAME:-unknown})"
+[[ ${VERSION_ID:-} == 24.04 ]] || die "needs Ubuntu 24.04 (this is ${PRETTY_NAME:-unknown})"
 [[ $(uname -r) == "$KERNEL" ]] || die "needs the $KERNEL kernel (this is $(uname -r))"
 for file in "${HERE_FILES[@]}"; do
     (cd "$here" && grep -E "  ${file//./\\.}\$" SHA256SUMS | sha256sum --quiet -c -) > /dev/null 2>&1 \

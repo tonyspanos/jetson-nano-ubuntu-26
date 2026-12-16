@@ -106,9 +106,18 @@ a working fallback: putting it back is the recovery.
 It refuses to start unless all of these hold:
 
 - the board is a Nano 4GB SD developer kit: device tree compatible
-  `nvidia,p3449-0000-b00+p3448-0000-b00`, the B01 carrier, which is the only
-  one tested. The A02 carrier, the 2GB Nano and the eMMC module are
-  refused until someone tests them;
+  `nvidia,p3449-0000-b00+p3448-0000-b00` or
+  `nvidia,p3449-0000-a02+p3448-0000-a02`. Which one comes from the
+  firmware's board IDs (`/chosen/plugin-manager/ids`), because JetPack 4.6
+  boots the B01's tree on an A02 too:
+  - the B01 (carrier and module from FAB 300), the only one tested;
+  - on the 24.04 branch, the A02 (carrier `3449-0000-200` with a FAB 200
+    module), which has not run a conversion
+    ([patches/jp5/a02](../patches/jp5/a02/README.md)).
+
+  Any other pair of IDs is refused. Without IDs, a B01 passes on its
+  compatible string and an A02 is refused. The 2GB Nano and the eMMC module
+  are refused until someone tests them;
 - the running system is L4T R32.7.6 (JetPack 4.6.6), including NVIDIA's
   bootloader package, so the board's boot firmware matches what was tested;
 - it runs as root, booted from the SD card (`mmcblk0`), with internet
@@ -435,9 +444,9 @@ before the Vulkan check.
 - **The kernel release.** The converter downloads the kernel from a release
   of this repository, with its SHA-256 pinned in the converter. Until that
   release is published it needs `--kernel DIR`.
-- **A02 carrier boards, the 2GB Nano and the eMMC module.** The device tree
-  is the B01 carrier's, and the converter refuses the others until someone
-  tests them.
+- **The 2GB Nano and the eMMC module.** The device trees are the B01's and
+  the A02's (the latter on the 24.04 branch, not run yet), and the converter
+  refuses the others until someone tests them.
 - **A ready-made image.** Planned as a later step, built by the same code,
   and not made yet. Publishing one would redistribute Ubuntu's and NVIDIA's
   files, which their terms would have to allow; the converter avoids that

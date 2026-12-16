@@ -1,0 +1,30 @@
+// SPDX-License-Identifier: GPL-2.0-only
+/*
+ * The 40-pin header's two PWM pins routed to the PWM controller
+ * (pwm@7000a000), for the 5.10 device trees of the p3449-0000 carrier (B01
+ * and A02 alike):
+ *   pin 32 (lcd_bl_pwm_pv0): PWM channel 0, /sys/class/pwm/pwmchip0/pwm0;
+ *   pin 33 (pe6):            PWM channel 2, /sys/class/pwm/pwmchip0/pwm2.
+ * Channels 1 and 3 are the GPU's voltage regulator and the fan, which this
+ * does not touch. At boot the two pins are GPIOs (rsvd3, rsvd0), as under
+ * JetPack 4, where jetson-io routes them; these are jetson-io's settings
+ * (R32.7.6 tegra210-p3448-0000-p3449-0000-hdr40.dtsi): no pull, driven,
+ * input off.
+ *
+ * Status: compiled on a PC (2026-11-28); not booted on a Nano.
+ */
+#include <dt-bindings/pinctrl/pinctrl-tegra.h>
+
+&{/pinmux@700008d4/common/lcd_bl_pwm_pv0} {
+	nvidia,function = "pwm0";
+	nvidia,pull = <TEGRA_PIN_PULL_NONE>;
+	nvidia,tristate = <TEGRA_PIN_DISABLE>;
+	nvidia,enable-input = <TEGRA_PIN_DISABLE>;
+};
+
+&{/pinmux@700008d4/common/pe6} {
+	nvidia,function = "pwm2";
+	nvidia,pull = <TEGRA_PIN_PULL_NONE>;
+	nvidia,tristate = <TEGRA_PIN_DISABLE>;
+	nvidia,enable-input = <TEGRA_PIN_DISABLE>;
+};

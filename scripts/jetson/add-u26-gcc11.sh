@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
-# Add Ubuntu's GCC 11 to the running Ubuntu 26.04, as CUDA 11.4's host compiler.
+# Add Ubuntu's GCC 11 to the running Ubuntu 24.04, as CUDA 11.4's host compiler.
 #
 # Usage: sudo bash add-u26-gcc11.sh
 #
-# Run on the Nano while it runs Ubuntu 26.04 under the 5.10 kernel.
-# CUDA 11.4's nvcc (JetPack 5) supports GCC up to 10 or 11; 26.04's oldest is
-# GCC 11 (gcc-11 and g++-11 11.5.0 in resolute universe), installed beside
-# 26.04's own compiler packages, without recommends, from Ubuntu's signed
+# Run on the Nano while it runs Ubuntu 24.04 under the 5.10 kernel.
+# CUDA 11.4's nvcc (JetPack 5) supports GCC up to 10 or 11; 24.04 has GCC 9
+# to 14, and this keeps 26.04's choice, GCC 11 (gcc-11 and g++-11 11.5.0 in
+# noble universe), installed beside
+# 24.04's own compiler packages, without recommends, from Ubuntu's signed
 # archive. The plan may install and upgrade, never remove, and must leave
 # systemd, glibc, the X server and the NVIDIA and CUDA 10.2 packages as they
 # are, as add-u26-unity.sh requires. Changes nothing else; the record goes to
@@ -20,7 +21,7 @@ keep='(systemd|systemd-sysv|udev|libc6|libc-bin|libpam-systemd|libnss-systemd|xs
 die() { printf 'U26_GCC11=FAIL: %s\n' "$*" >&2; exit 1; }
 [[ $(id -u) -eq 0 ]] || die 'run with sudo'
 . /etc/os-release
-[[ ${VERSION_ID:-} == 26.04 ]] || die "needs Ubuntu 26.04 (this is ${PRETTY_NAME:-unknown})"
+[[ ${VERSION_ID:-} == 24.04 ]] || die "needs Ubuntu 24.04 (this is ${PRETTY_NAME:-unknown})"
 [[ $(uname -r) == "$KERNEL" ]] || die "needs the $KERNEL kernel (this is $(uname -r))"
 owner=${SUDO_USER:-jetson}
 home=$(getent passwd "$owner" | cut -d: -f6)

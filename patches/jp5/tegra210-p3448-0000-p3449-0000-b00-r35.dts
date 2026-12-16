@@ -3,14 +3,24 @@
  * Jetson Nano (p3448-0000 module rev 400, p3449-0000 carrier) for the
  * L4T R35.6 (JetPack 5) 5.10 kernel. Built on NVIDIA's R32.7.6 board
  * description compiled with LINUX_VERSION=510; see README.md here.
+ *
+ * a02/tegra210-p3448-0000-p3449-0000-a02-r35.dts (a draft) reuses this file
+ * on NVIDIA's A02 description: it defines NANO_R35_BOARD_INCLUDED, so the B01
+ * description below is skipped, NANO_R35_NO_CAM_I2CMUX, for the B01's
+ * dual-camera I2C mux the A02 does not have, and NANO_R35_MODULE_FAB200, for
+ * the A02's FAB 200 module (fragment 9 below instead of 13). None is defined
+ * for the B01, whose compiled tree is the same with or without these guards.
  */
+#ifndef NANO_R35_BOARD_INCLUDED
 #include "tegra210-p3448-0000-p3449-0000-b00.dts"
+#endif
 
 /*
  * 5.10 has no plugin manager. Apply the fragments the 4.9 kernel selects
  * for board IDs 3448-0000-400 and 3449-0000-400 (porg plugin manager
- * fragement@0, fragment@1 and fragement@13). The odm-data watchdog
- * fragments are not applied.
+ * fragement@0, fragment@1 and fragement@13; with NANO_R35_MODULE_FAB200,
+ * fragement@9 instead of 13). The odm-data watchdog fragments are not
+ * applied.
  */
 &{/host1x/i2c@546c0000/ina3221x@40} {
 	channel@0 {
@@ -25,6 +35,7 @@
 	regulator-min-microvolt = <600000>;
 };
 
+#ifndef NANO_R35_MODULE_FAB200
 &{/pcie@1003000/pci@2,0} {
 	nvidia,plat-gpios = <&gpio TEGRA_GPIO(CC, 7) GPIO_ACTIVE_HIGH>;
 };
@@ -52,6 +63,46 @@
 &{/leds} {
 	status = "okay";
 };
+#else
+/*
+ * Fragement@9 (ids "<3448-0000-300"), which the 4.9 kernel applies instead
+ * of fragement@13 on a module before FAB 300, as on the project's A02 with
+ * module 3448-0000-200: LDO6 (vddio-sdmmc3-ap) off, and SDMMC3 non-removable
+ * and powered in suspend. The PCIe Ethernet GPIO and the LEDs keep the
+ * common description's settings, and OC1 is set as JetPack 4's driver reads
+ * the common description's (below). Read under JetPack 4 on that
+ * board (2026-11-28): LDO6 disabled, SDMMC3 non-removable and disabled, the
+ * LEDs disabled, no UHS modes on SDMMC3. The microSD slot is SDMMC1
+ * (sdhci@700b0000), which neither fragment touches.
+ */
+&{/i2c@7000d000/max77620@3c/regulators/ldo6} {
+	status = "disabled";
+};
+
+&{/sdhci@700b0400} {
+	keep-power-in-suspend;
+	non-removable;
+};
+
+/*
+ * OC1 keeps the common description's placeholders here, every field 0.
+ * JetPack 4's driver reads them as values: OC1 active-high, no interrupt
+ * (its debugfs on that A02: mode 2, polarity 0, threshold 0; soctherm_edp
+ * 0 interrupts). 5.10's soctherm reads a property's presence instead:
+ * nvidia,polarity-active-low makes OC1 active-low and nvidia,count-threshold
+ * enables its interrupt, at threshold 0 with no filter. OC1's pad reads low
+ * on that module (GPIO IN of PY5 and PZ5, the two pads with the soc
+ * function, both 0), so under 5.10 the alarm would be asserted from the
+ * start, and the handler re-enables the interrupt after each one. Two boots
+ * there never mounted the card (2026-11-28). Without the two properties
+ * 5.10 programs OC1 as JetPack 4 does: active-high, no interrupt, and the
+ * placeholders' zero throttle depth.
+ */
+&{/soctherm@0x700E2000/throttle-cfgs/oc1} {
+	/delete-property/ nvidia,polarity-active-low;
+	/delete-property/ nvidia,count-threshold;
+};
+#endif
 
 / {
 	/delete-node/ plugin-manager;
@@ -131,7 +182,9 @@
 &{/host1x/i2c@546c0000} { status = "disabled"; };
 &{/mipical} { status = "disabled"; };
 &{/camera-pcl} { status = "disabled"; };
+#ifndef NANO_R35_NO_CAM_I2CMUX
 &{/cam_i2cmux} { status = "disabled"; };
+#endif
 &{/tegra-camera-platform} { status = "disabled"; };
 &{/host1x/vic} { status = "disabled"; };
 &{/host1x/tsec} { status = "disabled"; };

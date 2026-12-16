@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Live YOLO object detection on the USB webcam with TensorRT on the Jetson Nano.
 
-Ubuntu 26.04 runs TensorRT on the Nano's GPU: JetPack 4's 8.2 by
+Ubuntu 24.04 runs TensorRT on the Nano's GPU: JetPack 4's 8.2 by
 default once nano-trt82 is installed, else JetPack 5's 8.5. setup-yolo.sh
 builds the engines and libnano_trt.so, the small C library this program calls
-through ctypes (TensorRT's own Python module does not fit Ubuntu 26.04's
+through ctypes (TensorRT's own Python module does not fit Ubuntu 24.04's
 Python), for the default TensorRT.
 
 Usage, from an SSH login to the Nano, as your own account (no sudo):

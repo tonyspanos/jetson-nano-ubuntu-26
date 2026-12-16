@@ -1,0 +1,8 @@
+// SPDX-License-Identifier: GPL-2.0-only
+/*
+ * The A02 5.10 device tree with the 40-pin header's SPI pins routed
+ * to SPI1 and SPI2 (../tegra210-p3449-0000-r35-hdr40-spi.dtsi). The A02's
+ * header and its default pin setup for these pads are the same as the B01's.
+ */
+#include "tegra210-p3448-0000-p3449-0000-a02-r35.dts"
+#include "tegra210-p3449-0000-r35-hdr40-spi.dtsi"

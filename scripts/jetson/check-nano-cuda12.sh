@@ -4,7 +4,7 @@
 # Usage: bash check-nano-cuda12.sh
 #
 # Run as the owner's ordinary account, without sudo (install-nano-cuda12.sh
-# runs it after installing), on Ubuntu 26.04 under the 5.10 kernel.
+# runs it after installing), on Ubuntu 24.04 under the 5.10 kernel.
 # The test files (cuda11_probe.py, cuda_libs_probe.py, vector_add.cu,
 # gpu_probe.cu, cuda12_dev_check.cu) are next to this script. Steps, each
 # logged in the record folder:
@@ -44,7 +44,7 @@ die() { printf 'NANO_CUDA12_CHECK=FAIL: %s\n' "$*" >&2; exit 1; }
 here=$(cd "$(dirname "$0")" && pwd)
 [[ $(id -u) -ne 0 ]] || die 'run this as the ordinary account, not with sudo'
 . /etc/os-release
-[[ ${VERSION_ID:-} == 26.04 ]] || die "needs Ubuntu 26.04 (this is ${PRETTY_NAME:-unknown})"
+[[ ${VERSION_ID:-} == 24.04 ]] || die "needs Ubuntu 24.04 (this is ${PRETTY_NAME:-unknown})"
 [[ $(uname -r) == "$KERNEL" ]] || die "needs the $KERNEL kernel (this is $(uname -r))"
 for file in cuda11_probe.py cuda_libs_probe.py vector_add.cu gpu_probe.cu cuda12_dev_check.cu; do
     [[ -f $here/$file ]] || die "no $file next to this script"

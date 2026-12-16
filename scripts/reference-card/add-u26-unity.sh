@@ -11,7 +11,7 @@
 # search and Nemo (its desktop), without the flavour's application set. Xfce
 # stays LightDM's default session; the login screen gets a session menu, and
 # LightDM remembers the last session per account. Unity's own wallpaper and
-# launcher defaults point at what this root has (the Resolute wallpaper, Nemo,
+# launcher defaults point at what this root has (the Noble wallpaper, Nemo,
 # Xfce's terminal and editor). Unity's file manager brings udisks2, so a udev
 # rule hides the card's own partitions (APP and JetPack's boot partitions)
 # from the desktop, which would otherwise offer to mount them. Then it checks
@@ -29,7 +29,7 @@ PACKAGES=(unity-session ubuntu-unity-settings yaru-theme-unity unity-control-cen
     unity-lens-applications unity-lens-files unity-scopes-runner hud nemo
     indicator-session indicator-datetime indicator-power indicator-sound
     indicator-keyboard indicator-application)
-WALLPAPER=/usr/share/backgrounds/Resolute_Raccoon_Wallpaper_Dimmed_3840x2160.png
+WALLPAPER=/usr/share/backgrounds/Numbat_wallpaper_dimmed_3480x2160.png
 FAVORITES="['application://nemo.desktop', 'application://xfce4-terminal.desktop', \
 'application://org.xfce.mousepad.desktop', 'application://unity-control-center.desktop', \
 'unity://running-apps', 'unity://expo-icon', 'unity://devices']"

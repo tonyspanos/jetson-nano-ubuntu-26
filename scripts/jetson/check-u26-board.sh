@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Check the Nano's board features that were still to verify on Ubuntu 26.04
+# Check the Nano's board features that were still to verify on Ubuntu 24.04
 # under the 5.10 kernel, without changing anything.
 #
 # Usage, from an SSH login to the Nano:
@@ -8,7 +8,7 @@
 # Root only to read debugfs (the memory clock) and the kernel log. It writes
 # nothing but its record, ~/u26-board-check/<stamp> of the account that ran
 # sudo, and checks:
-#   1. the system: 26.04 on 5.10.216-tegra, running, no failed unit;
+#   1. the system: 24.04 on 5.10.216-tegra, running, no failed unit;
 #   2. USB: each device and its speed, the onboard hub's USB 2 and USB 3 halves
 #      (0bda:5411 at 480 Mb/s, 0bda:0411 at 5 Gb/s), the input devices, and
 #      enumeration errors since boot;
@@ -40,7 +40,7 @@ die() { printf 'U26_BOARD_CHECK=FAIL: %s\n' "$*" >&2; exit 1; }
 [[ $(id -u) -eq 0 ]] || die 'run this with sudo'
 # shellcheck disable=SC1090  # the path is a variable for the host test
 . "$OS_RELEASE"
-[[ ${VERSION_ID:-} == 26.04 ]] || die "needs Ubuntu 26.04 (this is ${PRETTY_NAME:-unknown})"
+[[ ${VERSION_ID:-} == 24.04 ]] || die "needs Ubuntu 24.04 (this is ${PRETTY_NAME:-unknown})"
 [[ $(uname -r) == "$KERNEL" ]] || die "needs the $KERNEL kernel (this is $(uname -r))"
 for tool in systemctl journalctl ip getent timedatectl awk timeout; do
     command -v "$tool" > /dev/null || die "no $tool"

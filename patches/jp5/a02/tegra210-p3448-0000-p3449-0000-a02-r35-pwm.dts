@@ -1,0 +1,8 @@
+// SPDX-License-Identifier: GPL-2.0-only
+/*
+ * The A02 5.10 device tree with the 40-pin header's PWM pins 32 and 33 routed
+ * to PWM channels 0 and 2 (../tegra210-p3449-0000-r35-hdr40-pwm.dtsi).
+ * Status: compiled on a PC (2026-11-28); not booted on a Nano.
+ */
+#include "tegra210-p3448-0000-p3449-0000-a02-r35.dts"
+#include "tegra210-p3449-0000-r35-hdr40-pwm.dtsi"

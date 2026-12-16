@@ -28,12 +28,12 @@ PLATFORM_CANDIDATES in turn and keeps each one that provides a missing
 library; the driver set's own packages count as present but stay out of
 OUT_DIR. The test files are delivered separately, so OUT_DIR holds packages
 only. With --set install it downloads what install-u26-r35.sh installs in
-26.04 next to the nano-l4t packages: CUDA 11.4's runtime libraries
+24.04 next to the nano-l4t packages: CUDA 11.4's runtime libraries
 (cuda-libraries-11-4, as CUDA 10.2's cuda-libraries-10-2 is installed now),
 cuDNN 8.6 and TensorRT 8.5 with trtexec (INSTALL_PACKAGES), with every common
 package they depend on, picking the first alternative of each dependency that
 a package in the index is or provides; dependencies the index cannot meet must
-come from 26.04 and are listed. NVIDIA libraries these link must be in the
+come from 24.04 and are listed. NVIDIA libraries these link must be in the
 driver set (counted as present, as above, and never in OUT_DIR), and
 maintainer.txt gives each package's relationships, conffiles and maintainer
 scripts in full, for review before they are pinned. --reuse names folders
@@ -69,7 +69,7 @@ SHA256SUMS over all of them (checked again on the Nano), packages.json, and
 report.txt: for each ELF file in the packages, its SONAME, NEEDED libraries,
 the newest glibc version it requires, and which GPU names its strings carry
 (gm20b and T210 are the Nano's). The report lists the NEEDED libraries no
-package here provides; those must come from Ubuntu 26.04.
+package here provides; those must come from Ubuntu 24.04.
 
 Runs as an ordinary user; needs gpg, gpgv and dpkg-deb. Writes nothing outside
 OUT_DIR (gpg runs with a temporary home in OUT_DIR, removed at the end).
@@ -452,7 +452,7 @@ def report(run, debs):
         provided |= libs
         for lib, users in needs.items():
             needed_all.setdefault(lib, set()).update(users)
-    lines.append('## NEEDED by these files and provided by none of them (must come from 26.04)')
+    lines.append('## NEEDED by these files and provided by none of them (must come from 24.04)')
     for lib in sorted(set(needed_all) - provided):
         lines.append(f"  {lib}  (by {', '.join(sorted(needed_all[lib]))})")
     return lines

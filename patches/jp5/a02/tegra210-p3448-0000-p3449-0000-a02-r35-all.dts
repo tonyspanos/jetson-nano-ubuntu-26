@@ -1,0 +1,14 @@
+// SPDX-License-Identifier: GPL-2.0-only
+/*
+ * The A02 5.10 device tree with every header and camera function this port
+ * describes at once: the CSI camera (-camera), SPI1 and SPI2 routed (-spi),
+ * an MCP2515 CAN controller on SPI1 chip select 0 with its interrupt on
+ * pin 31 (-can; spidev0.1 and SPI2's spidev stay), and PWM on pins 32 and 33
+ * (-pwm). I2C (pins 3/5, 27/28) and the UART (pins 8/10) are on in every
+ * variant. Try each part alone first: they are the same changes.
+ * Status: compiled on a PC (2026-11-28); not booted on a Nano.
+ */
+#include "tegra210-p3448-0000-p3449-0000-a02-r35-camera.dts"
+#include "tegra210-p3449-0000-r35-hdr40-spi.dtsi"
+#include "tegra210-p3449-0000-r35-mcp2515.dtsi"
+#include "tegra210-p3449-0000-r35-hdr40-pwm.dtsi"

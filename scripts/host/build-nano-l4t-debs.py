@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Repackage the Nano's NVIDIA driver files from JetPack 4 or JetPack 5 for Ubuntu 26.04.
+"""Repackage the Nano's NVIDIA driver files from JetPack 4 or JetPack 5 for Ubuntu 24.04.
 
 Usage: python3 scripts/host/build-nano-l4t-debs.py [--release r32|r35]
            [--set driver|video] [--also DIR ...] [--cc COMPILER] DEBS_DIR OUT_DIR
@@ -26,9 +26,9 @@ X server stays Ubuntu 20.04's 1.20, which R35.6's X driver ran on. Every
 NVIDIA library an R35.6 file links is checked to be in the packages.
 
 NVIDIA's R32 X driver supports X servers up to 1.20 (video driver ABI 24).
-26.04's X server 1.21.1 dropped a field from ScrnInfoRec ahead of the driver's
+24.04's X server 1.21.1 dropped a field from ScrnInfoRec ahead of the driver's
 entry points, so nano-l4t-x11 carries Ubuntu 20.04's X server 1.20 and its
-libinput driver in /usr/lib/nano-xorg, apart from 26.04's own X server, with
+libinput driver in /usr/lib/nano-xorg, apart from 24.04's own X server, with
 NVIDIA's X driver and GLX module beside them.
 
 The CUDA runtime libraries are NVIDIA's own .debs (cuda-*-10-2 with R32.7.6,
@@ -335,7 +335,7 @@ PACKAGES = {
             ('nvidia-l4t-3d-core', *nano_xorg('modules/extensions/libglxserver_nvidia.so'), None),
         ],
         'own': {'etc/X11/nano-xorg.conf': NANO_XORG_CONF},
-        # Given as -configdir, so that 26.04's /etc/X11/xorg.conf.d stays its own.
+        # Given as -configdir, so that 24.04's /etc/X11/xorg.conf.d stays its own.
         'dirs': ['etc/X11/nano-xorg.conf.d'],
         'postinst': '\ttrue\n',
         'note': (' With Xorg and its libinput driver from Ubuntu 20.04 (xserver-xorg-core\n'
@@ -557,7 +557,7 @@ SHIM = 'vic_patch.so'
 # package's plugin folder (V4L2_PLUGIN_DIR) instead of its fixed one.
 V4L2_SHIM_SOURCE = TESTS_VIDEO / 'v4l2_plugin_dir.c'
 V4L2_SHIM = 'v4l2_plugin_dir.so'
-SHIM_GLIBC = (2, 43)  # Ubuntu 26.04's
+SHIM_GLIBC = (2, 39)  # Ubuntu 24.04's
 SHIM_LIBS = {'libc.so.6', 'libdl.so.2', 'ld-linux-aarch64.so.1'}  # the last for the stack protector's guard
 
 R35_LAUNCHER = b"""\
@@ -692,7 +692,7 @@ def cross_compiler(given):
 def build_shim(cc, name, source):
     """NAME (vic_patch.so or v4l2_plugin_dir.so) from SOURCE in tests/video,
     checked to be an arm64 library that needs only C library functions
-    Ubuntu 26.04 has."""
+    Ubuntu 24.04 has."""
     with tempfile.TemporaryDirectory() as work:
         out = Path(work) / name
         # Built in the source's folder by its bare name, so no build path is kept in the file.
@@ -960,10 +960,10 @@ def origin(spec, release):
     versions = {version for name, version, _ in release['nvidia']
                 if any(deb == name for deb, _, _, _ in spec['take'])}
     if len(versions) == 1:
-        return (f' Files repackaged from NVIDIA L4T {versions.pop()} for Ubuntu 26.04 on the\n'
+        return (f' Files repackaged from NVIDIA L4T {versions.pop()} for Ubuntu 24.04 on the\n'
                 f' JetPack 5 kernel. None of NVIDIA\'s maintainer scripts is included.\n')
     newer, older = sorted(versions, reverse=True)
-    return (f' Files repackaged from NVIDIA L4T {newer} and\n {older} for Ubuntu 26.04 on the'
+    return (f' Files repackaged from NVIDIA L4T {newer} and\n {older} for Ubuntu 24.04 on the'
             f' JetPack 5 kernel. None of\n NVIDIA\'s maintainer scripts is included.\n')
 
 

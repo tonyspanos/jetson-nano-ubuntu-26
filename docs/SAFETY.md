@@ -13,13 +13,19 @@ In short:
   again.
 - **It runs the hardware at NVIDIA's numbers.** The same CPU, GPU and
   memory clocks and the same voltage tables as JetPack 4. Nothing is
-  overclocked.
+  overclocked. On this 24.04 branch the converter still overclocks nothing.
+  [arm-u26-oc.sh](../scripts/jetson/arm-u26-oc.sh) is an optional
+  overclock that you run yourself. It raises two clock caps up to NVIDIA's
+  own table limits for this chip, is untested on a Nano, and is described
+  in [OVERCLOCK.md](OVERCLOCK.md).
 - **Every download is checked** against a signature or a pinned SHA-256
   before it is used, and comes from its publisher: Ubuntu, NVIDIA, and this
   repository for the kernel.
 - **It has run on one board.** A Jetson Nano 4GB developer kit with the B01
-  carrier. The converter refuses any other board. Treat it as an
-  experiment and use a card you can afford to rewrite.
+  carrier. On the 24.04 branch the converter also accepts the A02 developer
+  kit (the A02 carrier with its FAB 200 module), which has never run it; it
+  refuses any other board. Treat it as an experiment and use a card you can afford to
+  rewrite.
 
 ## What gets written, and what never does
 
@@ -63,7 +69,10 @@ question to ask of a kernel port.
 - **Clocks.** The CPU runs up to 1,479 MHz, the GPU up to 921.6 MHz and
   memory at 1,600 MHz: JetPack 4's limits, read back on the Nano under both
   kernels. The 5 W and MAXN power modes set the same limits as under
-  NVIDIA's kernel.
+  NVIDIA's kernel. The optional overclock ([OVERCLOCK.md](OVERCLOCK.md))
+  raises the CPU to 1,555.5 MHz and the GPU to 998.4 MHz. Its voltages are
+  still the kernel's from NVIDIA's tables, but they are higher, and so is
+  the heat.
 - **Voltages.** They come from NVIDIA's own tables in NVIDIA's kernel
   source and from the Nano's device trees (NVIDIA's, and mainline Linux's
   for the CPU's regulator). Where the newer kernel had the code that
@@ -147,8 +156,13 @@ included), the time zone and the locale. Home folders are not copied.
 prints the whole plan without writing anything. The converter stops unless
 all of these hold:
 
-- the board is a Nano 4GB developer kit on the B01 carrier. The A02 carrier,
-  the 2GB Nano and eMMC modules are refused until someone tests them;
+- the board is a Nano 4GB developer kit, told apart by the firmware's
+  board IDs:
+  - the B01 (carrier and module from FAB 300);
+  - on the 24.04 branch and untested, the A02 (carrier `3449-0000-200` with
+    a FAB 200 module), which must have the IDs.
+
+  The 2GB Nano and eMMC modules are refused until someone tests them;
 - the system is JetPack 4.6.6 (L4T R32.7.6) with NVIDIA's bootloader
   package at the same version, booted from the SD card;
 - NVIDIA's apt key on the card has the pinned fingerprint;

@@ -712,6 +712,37 @@ with no kernel message, and its pictures are right: an exact BT.601
 conversion (53 dB and up) with VIC's own chroma placement, a bit-exact NV12
 round trip and scaling within limits.
 
+**0030-r8168-ethernet-address-from-chosen-as-r32.patch** (24.04 branch,
+2026-11-28, from the source; `nvidia/drivers/net/ethernet/realtek/r8168/r8168_n.c`).
+Under 5.10 the Ethernet port took a random address at each boot. The Nano's
+RTL8111 holds none:
+- R32.7.6's copy of the driver (`nvidia/drivers/net/ethernet/realtek/r8168_n.c`
+  at `6944a5c`) then calls NVIDIA's `r8168_get_mac_address_from_dtb` for
+  `/chosen/nvidia,ethernet-mac`.
+- R35's copy, Realtek's 8.053.00, goes straight to `eth_random_addr`.
+- The property reaches a device tree loaded from extlinux `FDT`: NVIDIA's
+  L4T U-Boot lists it in `fdt_copy_prop_paths` (`tegra210-common.h`, read at
+  the `l4t/l4t-r32.6.1-v2020.04` branch of OE4T's `u-boot-tegra`; the Nano
+  runs R32.7.6's U-Boot, assumed the same).
+- The tree has no `ethernet` alias, so U-Boot's other route (a
+  `local-mac-address` on the node) does not apply.
+
+The patch reads the property when the chip's address is invalid, parses
+`xx:xx:xx:xx:xx:xx` and refuses bytes over 0xff and invalid addresses. It
+logs `Ethernet address … from /chosen/nvidia,ethernet-mac`, or `bad address
+in /chosen/nvidia,ethernet-mac` when the property is malformed. A board
+without the property keeps the random address.
+
+Validation (PC only):
+- It applies after 0001–0029 to the pinned tree.
+- `r8168_n.o` compiles for arm64 with GCC 11.4: no warning at the build's
+  flags, and at `W=1` the driver's own 11 warnings, unchanged (the driver
+  adds `-Werror`, so `W=1` needs `-Wno-error` for it).
+- The patch set's diff against the pinned commit is now 36 files, 1,584
+  lines added and 77 removed.
+
+Not booted: `check-u26-io.sh`'s `ETHERNET_ADDRESS` is its test.
+
 The config fragment adds `CONFIG_TEGRA210_EMC=y` (built in: it calls
 `tegra_read_ram_code()`, which modules cannot) and, from trial 15,
 `CONFIG_ARM_TEGRA124_CPUFREQ=y` (trials 5 to 14 turned it off so the CPU

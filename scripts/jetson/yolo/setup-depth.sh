@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Set up live metric depth (Depth Anything V2 Metric Small, indoor) on the USB
-# webcam with TensorRT on Ubuntu 26.04: build the engines, time them
+# webcam with TensorRT on Ubuntu 24.04: build the engines, time them
 # and check their depth against PyTorch's.
 #
 # Usage, from an SSH login to the Nano, as your own account (no sudo), with

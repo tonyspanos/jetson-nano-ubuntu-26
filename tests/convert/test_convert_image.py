@@ -30,7 +30,7 @@ as long as a 32 GB card and grows APP as the first boot does on the
 Nano, with the PC's sfdisk and resize2fs (offline: the first boot grows the
 mounted ext4, which needs a right a container may not give); it runs the
 first boot in a chroot of the image's APP with no network (not as PID 1, so
-it neither mounts, grows nor restarts) and checks the installed system: systemd 259,
+it neither mounts, grows nor restarts) and checks the installed system: systemd 255,
 the account, the firmware, the settings, the everyday boot entry and stage
 2's service. Then stage 2 runs in the chroot, outside systemd, with stubs in
 place of the repository's builders, installers and checks (each checks what
@@ -174,7 +174,7 @@ def check_image(tmp, source, image, kernel, root, out):
         st = os.statvfs(mnt)
         check('room in APP for the first boot', st.f_bfree * st.f_frsize >= 200 * 2 ** 20,
               fixture.human_bytes(st.f_bfree * st.f_frsize))
-        check('Ubuntu 26.04 base', 'VERSION_ID="26.04"' in read(a('etc/os-release')))
+        check('Ubuntu 24.04 base', 'VERSION_ID="24.04"' in read(a('etc/os-release')))
         check('no base tarball left', not os.path.exists(a('ubuntu-base.tar.gz')))
         check('kernel Image', read(a('boot/jp5/Image'), 'rb') == read(os.path.join(kernel, 'Image'), 'rb'))
         check('device tree', read(a('boot/jp5/' + fixture.DTB), 'rb') == read(os.path.join(kernel, 'dtb', fixture.DTB), 'rb'))
@@ -192,7 +192,7 @@ def check_image(tmp, source, image, kernel, root, out):
         check('first boot script', read(a('usr/lib/nano26/first-boot')) == read(FIRST_BOOT)
               and os.stat(a('usr/lib/nano26/first-boot')).st_mode & 0o777 == 0o755)
         debs = os.listdir(a('var/cache/apt/archives'))
-        check('systemd 259 downloaded, not installed', any(d.startswith('systemd_259') for d in debs)
+        check('systemd 255 downloaded, not installed', any(d.startswith('systemd_255') for d in debs)
               and not os.path.exists(a('usr/lib/systemd/systemd')))
         check('firmware packages downloaded', len([d for d in os.listdir(a('var/lib/nano26/firmware'))
                                                     if d.endswith('.deb')]) == 2)
@@ -308,7 +308,7 @@ def first_boot(tmp, image, app, root):
 
         def chroot(*cmd):
             return sh('chroot', mnt, '/usr/bin/env', '-i', *env, *cmd).stdout.strip()
-        check('systemd 259 installed', chroot('dpkg-query', '-W', '-f', '${Version}', 'systemd').startswith('259'))
+        check('systemd 255 installed', chroot('dpkg-query', '-W', '-f', '${Version}', 'systemd').startswith('255'))
         check('dpkg audit clean', chroot('dpkg', '--audit') == '')
         check('account', chroot('getent', 'passwd', 'nano') == 'nano:x:1000:1000:Nano user,,,:/home/nano:/bin/bash')
         groups = chroot('id', '-nG', 'nano').split()
@@ -590,7 +590,13 @@ def stage2(tmp, image, app, again=False):
             check('xsettings themed', 'Yaru-dark' in got(a('etc/xdg/xfce4/xfconf/xfce-perchannel-xml/xsettings.xml')))
             check('card partitions hidden', 'UDISKS_IGNORE' in got(a('etc/udev/rules.d/80-nano-hide-card.rules')))
             enabled = chroot('systemctl', 'is-enabled', 'lightdm.service', 'nano26-stage2.service').stdout.split()
-            check('LightDM on, stage 2 off', enabled == ['enabled', 'disabled'], enabled)
+            # 24.04's lightdm.service has no [Install] section: its package links
+            # display-manager.service to it, which graphical.target wants, and
+            # systemctl calls that "indirect" (26.04's reported "enabled").
+            dm = a('etc/systemd/system/display-manager.service')
+            alias = os.path.islink(dm) and os.readlink(dm).endswith('/lightdm.service')
+            check('LightDM on, stage 2 off', enabled in (['enabled', 'disabled'], ['indirect', 'disabled'])
+                  and (enabled[0] == 'enabled' or alias), (enabled, alias))
             check('desktop by default', os.readlink(a('etc/systemd/system/default.target')).endswith('graphical.target'))
             check('copy and builds removed', not os.path.exists(a('var/lib/nano26/mirror'))
                   and not os.path.exists(a('var/lib/nano26/build')) and not os.path.exists(a('home/nano/nano-trt82-package')))

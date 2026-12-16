@@ -158,7 +158,7 @@ in_root ldconfig
 # --- LightDM starts X server 1.20 with NVIDIA's driver instead of 26.04's on fbdev.
 cat > "$root/etc/lightdm/lightdm.conf.d/60-jetson-gpu.conf" <<EOF
 # The GPU desktop: X server 1.20 with NVIDIA's X driver (nano-l4t-x11).
-# Remove this file to go back to 26.04's X server on the framebuffer.
+# Remove this file to go back to 24.04's X server on the framebuffer.
 [Seat:*]
 xserver-command=$XSERVER
 EOF

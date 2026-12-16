@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Check JetPack 5's GPU stack as installed in Ubuntu 26.04.
+# Check JetPack 5's GPU stack as installed in Ubuntu 24.04.
 #
 # Usage, as your own account (no sudo), from the folder it was delivered in:
 #   bash check-u26-r35.sh
 #
-# Ubuntu 26.04 under the 5.10 kernel, after install-u26-r35.sh (which
+# Ubuntu 24.04 under the 5.10 kernel, after install-u26-r35.sh (which
 # also runs this). Uses only what is installed, with the test files beside
 # this script (checked against the SHA256SUMS there), and writes a record to
 # ~/u26-r35-check/<stamp>:
@@ -43,7 +43,7 @@ die() { printf 'U26_R35_CHECK=FAIL: %s\n' "$*" >&2; exit 1; }
 here=$(cd "$(dirname "$0")" && pwd)
 [[ $(id -u) -ne 0 ]] || die 'run this as your own account, without sudo'
 . /etc/os-release
-[[ ${VERSION_ID:-} == 26.04 ]] || die "needs Ubuntu 26.04 (this is ${PRETTY_NAME:-unknown})"
+[[ ${VERSION_ID:-} == 24.04 ]] || die "needs Ubuntu 24.04 (this is ${PRETTY_NAME:-unknown})"
 [[ $(uname -r) == "$KERNEL" ]] || die "needs the $KERNEL kernel (this is $(uname -r))"
 for file in "${FILES[@]}"; do
     (cd "$here" && grep -E "  ${file//./\\.}\$" SHA256SUMS | sha256sum --quiet -c -) > /dev/null 2>&1 \

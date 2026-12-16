@@ -42,7 +42,7 @@ owner=${SUDO_USER:-}
 IFS=: read -r _ _ uid gid _ home _ < <(getent passwd "$owner") || die "no account $owner"
 [[ -d $home ]] || die "no home folder for $owner"
 . /etc/os-release
-[[ ${VERSION_ID:-} == 26.04 ]] || die "needs Ubuntu 26.04 (this is ${PRETTY_NAME:-unknown})"
+[[ ${VERSION_ID:-} == 24.04 ]] || die "needs Ubuntu 24.04 (this is ${PRETTY_NAME:-unknown})"
 [[ $(uname -r) == "$KERNEL" ]] || die "needs the $KERNEL kernel (this is $(uname -r))"
 for tool in apt-get dpkg dpkg-deb dpkg-query runuser setsid ldconfig sha256sum python3 tar; do
     command -v "$tool" > /dev/null || die "no $tool"

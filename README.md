@@ -2,6 +2,21 @@
 
 [![checks](https://github.com/igsova/jetson-nano-ubuntu-26/actions/workflows/checks.yml/badge.svg)](https://github.com/igsova/jetson-nano-ubuntu-26/actions/workflows/checks.yml)
 
+> **This branch builds Ubuntu 24.04 instead, and adds ROS 2 Jazzy.** The
+> converter makes Ubuntu 24.04.5 LTS with the same kernel and GPU stack, and
+> [install-ros2-jazzy.sh](scripts/jetson/install-ros2-jazzy.sh) installs ROS 2
+> Jazzy on the converted Nano afterwards. An optional overclock,
+> [arm-u26-oc.sh](scripts/jetson/arm-u26-oc.sh) (CPU 1555.5 MHz, GPU
+> 998.4 MHz; [docs/OVERCLOCK.md](docs/OVERCLOCK.md)), raises two caps in the
+> device tree after a trial boot. The converter also accepts the **A02**
+> carrier, and device tree variants add SPI, PWM, an MCP2515 CAN controller
+> ([docs/CAN.md](docs/CAN.md)) and, on the A02, the CSI camera
+> ([patches/jp5/a02](patches/jp5/a02/README.md)). None of it has run on a
+> Nano yet.
+> [docs/UBUNTU-24.04.md](docs/UBUNTU-24.04.md) lists what changed, what was
+> checked on a PC and what was not. The rest of this README describes the
+> Ubuntu 26.04 build, as measured on the project's Nano.
+
 NVIDIA's last software for the original Jetson Nano is Ubuntu 18.04 on
 Linux 4.9. This project runs **Ubuntu 26.04 LTS** on it with the GPU
 working: NVIDIA's JetPack 5 kernel (Linux 5.10) ported to the Nano with 27
@@ -99,10 +114,13 @@ the job instead:
   writes flat frames. Its default path, the video engine, is correct. The
   converter's report shows this one as `gpu=FAIL`; nothing uses it.
 
-Untested:
+Untested ([docs/UNTESTED.md](docs/UNTESTED.md), on the 24.04 branch, says
+what the 5.10 code and device tree give each item to go on):
 
 - Ethernet. Its driver loads, finds no hardware address and makes one up
-  at each boot; no cable was ever connected.
+  at each boot; no cable was ever connected. (Cause found on the 24.04
+  branch: JetPack 5's r8168 no longer reads the address the boot firmware
+  passes in the device tree. Patch 0030 restores that; not booted yet.)
 - The 40-pin header (GPIO, I2C, SPI, serial data), 4K output and USB device
   mode.
 - ROS 2 on the finished system. ROS 2 Lyrical from apt ran on this Nano
@@ -110,7 +128,9 @@ Untested:
   and listener, `ros2 doctor` 5 of 5); it has not been installed again
   since the move to 5.10.
 - Any other board: the A02 carrier, the 2GB Nano and the eMMC module. The
-  converter refuses them.
+  converter refuses them. (The 24.04 branch accepts the A02 developer kit,
+  the A02 carrier with its FAB 200 module, by the firmware's board IDs; no
+  A02 has run it.)
 
 ## Is it safe?
 
@@ -124,7 +144,8 @@ The longer answer, with how to check each point yourself, is in
   left out. A card that will not boot is fixed by writing NVIDIA's image to
   it again.
 - **The hardware runs at NVIDIA's numbers.** The clock limits, voltage
-  tables and memory timings are JetPack 4's. Nothing is overclocked, and no
+  tables and memory timings are JetPack 4's. Nothing is overclocked (on the
+  24.04 branch, unless you run the optional overclock yourself), and no
   patch adds a number of its own.
 - **Every download is checked** against a signature or a pinned SHA-256,
   and comes from its publisher: Ubuntu, NVIDIA, and this repository for

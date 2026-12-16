@@ -1,0 +1,72 @@
+// SPDX-License-Identifier: GPL-2.0-only
+/*
+ * An MCP2515 SPI CAN controller on the 40-pin header, for the 5.10 device
+ * trees of the p3449-0000 carrier (B01 and A02 alike). The Nano's Tegra X1
+ * has no CAN controller of its own, so a CAN transceiver alone is not enough:
+ * it needs a controller such as this one (or a USB CAN adapter).
+ *
+ * Wiring, as NVIDIA's jetson-io "MCP251x CAN Controller" configuration for
+ * the Nano (R32.7.6 overlays/jetson-mcp251x.dts), on SPI1, chip select 0:
+ *   header pin 19 (SPI1 MOSI) -> MCP2515 SI
+ *   header pin 21 (SPI1 MISO) <- MCP2515 SO
+ *   header pin 23 (SPI1 SCK)  -> MCP2515 SCK
+ *   header pin 24 (SPI1 CS0)  -> MCP2515 CS
+ *   header pin 31 (GPIO PZ0)  <- MCP2515 INT
+ *   header pin 1 (3.3 V) and a ground pin -> the MCP2515 and a 3.3 V
+ *   transceiver such as the SN65HVD230 (its D/R to the MCP2515's TXCAN and
+ *   RXCAN, CANH and CANL to the bus).
+ * The Nano's header pins are 3.3 V and not 5 V tolerant: an MCP2515 powered
+ * from 5 V (as on modules with a TJA1050) drives 5 V into pin 21.
+ *
+ * Two choices differ from NVIDIA's overlay:
+ * - NANO_MCP2515_OSC_HZ, the crystal on the MCP2515's board, defaults to
+ *   8 MHz, the usual module crystal; NVIDIA's overlay says 20 MHz. The driver
+ *   derives the CAN bit timing from it, so it must match the board's crystal
+ *   (12 MHz and 16 MHz boards exist too). A variant file sets it before
+ *   including this one.
+ * - The interrupt is level-low: the MCP2515's INT is active low and stays low
+ *   until the driver has read it. NVIDIA's overlay says rising edge.
+ * The chip select timing (controller-data) is NVIDIA's.
+ *
+ * Needs the SPI pins routed (tegra210-p3449-0000-r35-hdr40-spi.dtsi, included
+ * first). It replaces SPI1's first spidev (spidev0.0); spidev0.1 and SPI2's
+ * stay. Pin 31's pad is a pulled-up input at boot already. 5.10 builds the
+ * driver as a module (CONFIG_CAN_MCP251X=m in R35's defconfig); it appears as
+ * can0.
+ *
+ * Status: compiled on a PC (2026-11-28); not booted on a Nano.
+ */
+#ifndef NANO_MCP2515_OSC_HZ
+#define NANO_MCP2515_OSC_HZ 8000000
+#endif
+#include <dt-bindings/gpio/tegra-gpio.h>
+#include <dt-bindings/interrupt-controller/irq.h>
+
+/ {
+	mcp2515_osc: mcp2515-osc {
+		compatible = "fixed-clock";
+		#clock-cells = <0>;
+		clock-frequency = <NANO_MCP2515_OSC_HZ>;
+	};
+};
+
+&{/spi@7000d400} {
+	/delete-node/ spi@0;
+
+	can@0 {
+		compatible = "microchip,mcp2515";
+		reg = <0>;
+		spi-max-frequency = <10000000>;
+		clocks = <&mcp2515_osc>;
+		interrupt-parent = <&gpio>;
+		interrupts = <TEGRA_GPIO(Z, 0) IRQ_TYPE_LEVEL_LOW>;
+
+		controller-data {
+			nvidia,enable-hw-based-cs;
+			nvidia,cs-setup-clk-count = <0x1e>;
+			nvidia,cs-hold-clk-count = <0x1e>;
+			nvidia,rx-clk-tap-delay = <0x1f>;
+			nvidia,tx-clk-tap-delay = <0x0>;
+		};
+	};
+};

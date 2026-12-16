@@ -1,0 +1,97 @@
+// SPDX-License-Identifier: GPL-2.0-only
+/*
+ * The 40-pin header's SPI pins routed to the two SPI controllers, for the
+ * 5.10 device trees of the p3449-0000 carrier (B01 and A02 alike):
+ *   SPI1, spi@7000d400, /dev/spidev0.0 and 0.1: pins 19 (MOSI), 21 (MISO),
+ *         23 (SCK), 24 (CS0), 26 (CS1);
+ *   SPI2, spi@7000d600, /dev/spidev1.0 and 1.1: pins 37 (MOSI), 22 (MISO),
+ *         13 (SCK), 18 (CS0), 16 (CS1).
+ * At boot these pins are GPIOs (functions rsvd1 and rsvd2), exactly as under
+ * JetPack 4, where NVIDIA's jetson-io tool routes them with a device tree
+ * overlay. jetson-io is not on a converted system and its overlays are for
+ * JetPack 4's tree, so the same settings are compiled in here: function,
+ * pull, tristate and input as in R32.7.6's
+ * tegra210-p3448-0000-p3449-0000-hdr40.dtsi (pull down on data and clock,
+ * pull up on chip selects, driven, input on). The controllers, their DMA and
+ * their tegra-spidev children are on in the tree already, and 5.10's
+ * spi-tegra114 and spidev drivers match them.
+ *
+ * Wired to nothing else on the board. While these pins are SPI they are not
+ * GPIOs: Jetson.GPIO-style code using pins 13, 16, 18, 19, 21, 22, 23, 24,
+ * 26 or 37 as GPIO needs the default device tree.
+ *
+ * Status: compiled on a PC (2026-11-28); not booted on a Nano.
+ */
+#include <dt-bindings/pinctrl/pinctrl-tegra.h>
+
+/* SPI1 */
+&{/pinmux@700008d4/common/spi1_mosi_pc0} {
+	nvidia,function = "spi1";
+	nvidia,pull = <TEGRA_PIN_PULL_DOWN>;
+	nvidia,tristate = <TEGRA_PIN_DISABLE>;
+	nvidia,enable-input = <TEGRA_PIN_ENABLE>;
+};
+
+&{/pinmux@700008d4/common/spi1_miso_pc1} {
+	nvidia,function = "spi1";
+	nvidia,pull = <TEGRA_PIN_PULL_DOWN>;
+	nvidia,tristate = <TEGRA_PIN_DISABLE>;
+	nvidia,enable-input = <TEGRA_PIN_ENABLE>;
+};
+
+&{/pinmux@700008d4/common/spi1_sck_pc2} {
+	nvidia,function = "spi1";
+	nvidia,pull = <TEGRA_PIN_PULL_DOWN>;
+	nvidia,tristate = <TEGRA_PIN_DISABLE>;
+	nvidia,enable-input = <TEGRA_PIN_ENABLE>;
+};
+
+&{/pinmux@700008d4/common/spi1_cs0_pc3} {
+	nvidia,function = "spi1";
+	nvidia,pull = <TEGRA_PIN_PULL_UP>;
+	nvidia,tristate = <TEGRA_PIN_DISABLE>;
+	nvidia,enable-input = <TEGRA_PIN_ENABLE>;
+};
+
+&{/pinmux@700008d4/common/spi1_cs1_pc4} {
+	nvidia,function = "spi1";
+	nvidia,pull = <TEGRA_PIN_PULL_UP>;
+	nvidia,tristate = <TEGRA_PIN_DISABLE>;
+	nvidia,enable-input = <TEGRA_PIN_ENABLE>;
+};
+
+/* SPI2 */
+&{/pinmux@700008d4/common/spi2_mosi_pb4} {
+	nvidia,function = "spi2";
+	nvidia,pull = <TEGRA_PIN_PULL_DOWN>;
+	nvidia,tristate = <TEGRA_PIN_DISABLE>;
+	nvidia,enable-input = <TEGRA_PIN_ENABLE>;
+};
+
+&{/pinmux@700008d4/common/spi2_miso_pb5} {
+	nvidia,function = "spi2";
+	nvidia,pull = <TEGRA_PIN_PULL_DOWN>;
+	nvidia,tristate = <TEGRA_PIN_DISABLE>;
+	nvidia,enable-input = <TEGRA_PIN_ENABLE>;
+};
+
+&{/pinmux@700008d4/common/spi2_sck_pb6} {
+	nvidia,function = "spi2";
+	nvidia,pull = <TEGRA_PIN_PULL_DOWN>;
+	nvidia,tristate = <TEGRA_PIN_DISABLE>;
+	nvidia,enable-input = <TEGRA_PIN_ENABLE>;
+};
+
+&{/pinmux@700008d4/common/spi2_cs0_pb7} {
+	nvidia,function = "spi2";
+	nvidia,pull = <TEGRA_PIN_PULL_UP>;
+	nvidia,tristate = <TEGRA_PIN_DISABLE>;
+	nvidia,enable-input = <TEGRA_PIN_ENABLE>;
+};
+
+&{/pinmux@700008d4/common/spi2_cs1_pdd0} {
+	nvidia,function = "spi2";
+	nvidia,pull = <TEGRA_PIN_PULL_UP>;
+	nvidia,tristate = <TEGRA_PIN_DISABLE>;
+	nvidia,enable-input = <TEGRA_PIN_ENABLE>;
+};

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Boot a new 5.10 kernel Image once on Ubuntu 26.04, then keep it or
+# Boot a new 5.10 kernel Image once on Ubuntu 24.04, then keep it or
 # not.
 #
 # Usage: sudo bash arm-u26-kernel.sh IMAGE SHA256 [DTB DTB_SHA256]
@@ -7,7 +7,7 @@
 #        sudo bash arm-u26-kernel.sh --disarm       undo the arming before that boot
 #        sudo bash arm-u26-kernel.sh --keep         make the tried Image the default
 #
-# Run as root on a Nano running this project's Ubuntu 26.04, with
+# Run as root on a Nano running this project's Ubuntu 24.04, with
 # nano-u26-kernel-once next to this script. It was written for and tested on
 # the project's own card; a converted card has the same u26 boot entry, but
 # this script has not been run on one. IMAGE is a kernel Image from
@@ -38,7 +38,7 @@
 set -euo pipefail
 
 KERNEL=5.10.216-tegra
-COMPATIBLE=nvidia,p3449-0000-b00+p3448-0000-b00  # the Nano B01 device tree's
+BOARDS='nvidia,p3449-0000-b00+p3448-0000-b00 nvidia,p3449-0000-a02+p3448-0000-a02'  # Nano B01, A02
 ROOT=''  # where this system's root is ('' for /)
 CONF=$ROOT/boot/extlinux/extlinux.conf
 INIT=/usr/local/sbin/nano-u26-kernel-once
@@ -63,8 +63,12 @@ else
 fi
 [[ $EUID == 0 ]] || die 'run this with sudo'
 . "$ROOT/etc/os-release"
-[[ ${VERSION_ID:-} == 26.04 ]] || die "needs Ubuntu 26.04 (this is ${PRETTY_NAME:-unknown})"
+[[ ${VERSION_ID:-} == 24.04 ]] || die "needs Ubuntu 24.04 (this is ${PRETTY_NAME:-unknown})"
 [[ $(uname -r) == "$KERNEL" ]] || die "running $(uname -r), not $KERNEL"
+# A device tree to try must be for the board this runs on.
+COMPATIBLE=$( { tr '\0' '\n' < "$ROOT/proc/device-tree/compatible" | head -n 1; } 2> /dev/null || true)
+[[ -n $COMPATIBLE && " $BOARDS " == *" $COMPATIBLE "* ]] \
+    || die "this board (${COMPATIBLE:-no device tree}) is not a Nano B01 or A02"
 for tool in python3 sha256sum findmnt blkid; do
     command -v "$tool" > /dev/null || die "no $tool"
 done
@@ -204,7 +208,7 @@ if [[ $# -eq 4 ]]; then
     dtb_size=$(stat -L -c %s "$dtb_src")
     (( dtb_size > 50000 && dtb_size < 2000000 )) || die "$3 is $dtb_size bytes, not a device tree"
     [[ $(od -An -tx1 -N4 "$dtb_src" | tr -d ' \n') == d00dfeed ]] || die "$3 is not a device tree blob"
-    LC_ALL=C grep -qaF "$COMPATIBLE" "$dtb_src" || die "$3 is not the Nano B01 device tree"
+    LC_ALL=C grep -qaF "$COMPATIBLE" "$dtb_src" || die "$3 is not this board's device tree ($COMPATIBLE)"
     [[ $(sha "$ROOT$fdt") != "$dtb_got" ]] || die "u26 already boots this device tree ($fdt)"
     # Named after u26's device tree, less the hash an earlier --keep left on it.
     stem=${fdt##*/}
@@ -241,7 +245,7 @@ starts = [m.start() for m in re.finditer(r'(?m)^LABEL ', text)]
 blocks = [text[a:b] for a, b in zip([0] + starts, starts + [len(text)])]
 u26 = [b for b in blocks if b.startswith('LABEL u26\n')]
 assert len(u26) == 1
-lines = ['LABEL u26-next', '      MENU LABEL Ubuntu 26.04 on a new JetPack 5 kernel (one boot)']
+lines = ['LABEL u26-next', '      MENU LABEL Ubuntu 24.04 on a new JetPack 5 kernel (one boot)']
 for line in u26[0].rstrip('\n').split('\n')[1:]:
     key = line.strip().split(' ', 1)[0]
     if key == 'LINUX':

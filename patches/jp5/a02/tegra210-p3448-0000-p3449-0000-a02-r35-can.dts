@@ -1,0 +1,11 @@
+// SPDX-License-Identifier: GPL-2.0-only
+/*
+ * The A02 5.10 device tree with an MCP2515 CAN controller on SPI1, chip
+ * select 0, interrupt on header pin 31, 8 MHz crystal
+ * (../tegra210-p3449-0000-r35-mcp2515.dtsi, which has the wiring). SPI2 and
+ * spidev0.1 stay as spidev.
+ * Status: compiled on a PC (2026-11-28); not booted on a Nano.
+ */
+#include "tegra210-p3448-0000-p3449-0000-a02-r35.dts"
+#include "tegra210-p3449-0000-r35-hdr40-spi.dtsi"
+#include "tegra210-p3449-0000-r35-mcp2515.dtsi"

@@ -4,7 +4,7 @@ Where things are, and which of them you need.
 
 | Folder | Runs on | What it is for |
 | --- | --- | --- |
-| [jetson/convert/](jetson/convert) | The Nano | **The converter.** If you only want Ubuntu 26.04 on your Nano, this is the one folder you run anything from |
+| [jetson/convert/](jetson/convert) | The Nano | **The converter.** If you only want Ubuntu 24.04 on your Nano, this is the one folder you run anything from |
 | [jetson/](jetson) | The Nano | What the converter's second stage runs, and checks and helpers for a converted system |
 | [jetson/yolo/](jetson/yolo) | The Nano | The two webcam demos, and TensorRT 8.2 |
 | [host/](host) | A Linux PC | Building the kernel, repackaging NVIDIA's drivers, exporting the demo models, backing up cards |
@@ -69,7 +69,12 @@ package hashes in `jetson/install-u26-r35.sh`.
 | `check-u26-power.sh` | Switches between the 5 W and MAXN power modes and back, and shows the fan starting under load |
 | `check-usb-webcam.py` | Checks a USB webcam: formats, frame rates, a capture and its microphone |
 | `arm-u26-kernel.sh`, `nano-u26-kernel-once` | Try a new kernel build for **one boot**. The previous boot menu is put back before anything else runs, so a kernel that fails leaves the Nano on the old one; `--keep` makes the new one the default |
-| `add-u26-gcc11.sh` | GCC 11 for CUDA 11.4's `nvcc`, which supports nothing newer; Ubuntu 26.04 ships nothing older. The converter installs it already |
+| `arm-u26-dtb.sh` | Try one of the board's device tree variants (`spi`, `pwm`, `can`, `camera` on the A02, `all`...) for **one boot**: lists them, checks the chosen one against the build's SHA-256, and hands it to `arm-u26-kernel.sh`. Not yet run on a Nano |
+| `check-u26-can.sh` | An MCP2515 CAN controller on the header ([docs/CAN.md](../docs/CAN.md)): device tree and driver, 16 frames through the controller's own loopback, and with `--bus` frames acknowledged by another node. Not yet run on a Nano |
+| `check-u26-io.sh` | Read-only check of what the 26.04 project never tested: Ethernet (driver, link, whether its address is the board's), every 40-pin header pin's function and its I2C, SPI, UART and PWM devices, USB device mode, and soctherm's throttle and shutdown setup; `--loopback` adds wired UART (pins 8-10) and GPIO (29-31) tests. [docs/UNTESTED.md](../docs/UNTESTED.md). Not yet run on a Nano |
+| `arm-u26-oc.sh` | Optional overclock, CPU 1555.5 MHz and GPU 998.4 MHz: raises the two clock caps in the device tree (nano-super's edits, ported to 5.10) and tries it for one boot with `arm-u26-kernel.sh`; `--check` runs a pinned load in that boot, `--stock` goes back. [docs/OVERCLOCK.md](../docs/OVERCLOCK.md). Not yet run on a Nano |
+| `add-u26-gcc11.sh` | GCC 11 for CUDA 11.4's `nvcc`, which supports nothing newer. The converter installs it already |
+| `install-ros2-jazzy.sh` | ROS 2 Jazzy from the ROS project's apt repository, after stage 2, with the network up: `ros-jazzy-ros-base` (`--desktop` for RViz and rqt, `--dev-tools` for colcon and rosdep), then a publish/subscribe check. Not yet run on a Nano |
 | `install-u26-r35.sh` | How the reference card moved from JetPack 4's GPU stack to JetPack 5's. The converter installs JetPack 5's from the start and only reads this file's pins |
 
 ## The demos: `jetson/yolo/`

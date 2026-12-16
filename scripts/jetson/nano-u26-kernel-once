@@ -1,5 +1,5 @@
 #!/bin/sh
-# PID 1 for one boot of a new kernel on Ubuntu 26.04 (init= in the
+# PID 1 for one boot of a new kernel on Ubuntu 24.04 (init= in the
 # u26-next entry). Installed by arm-u26-kernel.sh. Before anything else it puts
 # back the extlinux.conf saved at arming, so the next boot is the previous
 # kernel whatever happens in this one. It changes the file only when it is

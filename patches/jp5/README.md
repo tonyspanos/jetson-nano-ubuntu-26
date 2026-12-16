@@ -9,7 +9,8 @@ first boots ended in a kernel panic and then in a clock framework that
 froze every driver.
 
 This folder is what it took: 27 patches, one device tree and a short config
-fragment.
+fragment. The 24.04 branch adds a 28th, 0030 (the Ethernet address), found
+from the source and not booted yet.
 
 | | |
 | --- | --- |
@@ -137,6 +138,7 @@ under 4.9, with no display fault in the whole boot.
 | --- | --- | --- | --- |
 | [0005](0005-phy-tegra210-ss-prod-name-overflow.patch) | A kernel panic early in the boot: powering on the PCIe Ethernet lane wrote `prod_c_ss-22` into an 11-byte buffer | A larger buffer, `snprintf`, and no lookup for lanes without a USB 3 port | Trial 3 |
 | [0021](0021-phy-tegra210-usb3-lanes-power-on.patch) | The USB 3 half of the onboard hub never appeared, with no error: the lane setup looks for the name `usb3-ss`, and R35 calls the lane `xusb` | Tests for the name the lanes carry | Trial 30 |
+| [0030](0030-r8168-ethernet-address-from-chosen-as-r32.patch) | Ethernet took a new random address at every boot. The chip holds none, and R35's copy of the r8168 driver lacks JetPack 4's NVIDIA addition that reads the board's address from the device tree | Reads `/chosen/nvidia,ethernet-mac`, which the boot firmware passes, when the chip has no address, as R32 does | **Not booted yet**: compiled only (2026-11-28) |
 
 ### The video converter, and what JetPack 4's libraries ask for
 
@@ -202,6 +204,23 @@ need. The changes that mattered most:
 The second file, `...-gpu-smmu.dts`, is a variant that also puts the GPU
 behind the IOMMU. It was a fallback that was never needed.
 
+The 24.04 branch adds variants for the 40-pin header (compiled on a PC,
+2026-11-28, not booted):
+- `...-spi.dts` routes the header's SPI pins to SPI1 and SPI2 with
+  NVIDIA's `jetson-io` settings
+  ([tegra210-p3449-0000-r35-hdr40-spi.dtsi](tegra210-p3449-0000-r35-hdr40-spi.dtsi)).
+- `...-pwm.dts` routes pins 32 and 33 to PWM
+  ([...-hdr40-pwm.dtsi](tegra210-p3449-0000-r35-hdr40-pwm.dtsi)).
+- `...-can.dts` adds an MCP2515 CAN controller on SPI1
+  ([...-mcp2515.dtsi](tegra210-p3449-0000-r35-mcp2515.dtsi),
+  [docs/CAN.md](../../docs/CAN.md)).
+
+[a02/](a02/README.md) holds the A02 carrier's tree and its variants (SPI,
+PWM, camera, CAN and all of them). `build-jp5-kernel.sh` builds all 11
+trees. The converter boots the board's `r35` tree and installs its
+variants beside it in `/boot/jp5`, with their SHA-256 in `variants.sha256`.
+`scripts/jetson/arm-u26-dtb.sh NAME` tries one for one boot.
+
 ## The config fragment
 
 [kernel-config.fragment](kernel-config.fragment) goes on top of R35's
@@ -242,7 +261,7 @@ bash scripts/host/pack-jp5-kernel.sh artifacts/jp5/out DEST_DIR
 [build-jp5-kernel.sh](../../scripts/host/build-jp5-kernel.sh) fetches the
 two source trees at pinned commits (the kernel above, and NVIDIA's R32.7.6
 device tree sources from [OE4T's 4.9 mirror](https://github.com/OE4T/linux-tegra-4.9)
-at `6944a5ce`), applies the 27 patches, builds the Image, modules and device
+at `6944a5ce`), applies the patches in order, builds the Image, modules and device
 trees, and writes a `build-info.txt` with every input's hash. It took about
 11 minutes on 20 cores and 30 on 4. The kernel's version banner is set to a
 fixed name and UTC, so it does not record who built it.

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check a USB webcam (UVC) on Ubuntu 26.04 under the 5.10 kernel.
+"""Check a USB webcam (UVC) on Ubuntu 24.04 under the 5.10 kernel.
 
 Usage, from an SSH login to the Nano, as the owner's account (no sudo):
     python3 check-usb-webcam.py [--seconds N] [--device /dev/videoN] [--no-audio]
