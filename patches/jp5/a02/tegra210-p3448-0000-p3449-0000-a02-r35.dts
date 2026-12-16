@@ -43,3 +43,49 @@
 &{/xusb_padctl@7009f000/ports/usb2-1} {
 	vbus-supply = <&{/regulators/regulator@9}>;
 };
+
+/*
+ * The module's power sensor (INA3221 at 0x40: the 5 V input, GPU and CPU
+ * rails). It sits on the camera connector's I2C bus, PS2 (SCL) and PS3 (SDA),
+ * which R32 drives with the VI's I2C controller. 5.10's i2c-tegra cannot: for
+ * "nvidia,tegra210-i2c-vi" its runtime resume calls tegra_i2c_init, which
+ * waits in pm_runtime_get_sync for that same resume to end. So the two pins
+ * are plain GPIOs here (i2c-gpio, a module), which needs none of the camera's
+ * clocks and power partition; the VI's controller stays off. 5.10's driver is
+ * hwmon's ina3221, with upstream's property names instead of R32's ti, ones.
+ */
+/ {
+	power-sensor-i2c {
+		compatible = "i2c-gpio";
+		sda-gpios = <&gpio TEGRA_GPIO(S, 3) 6>; /* GPIO_ACTIVE_HIGH | GPIO_OPEN_DRAIN */
+		scl-gpios = <&gpio TEGRA_GPIO(S, 2) 6>;
+		i2c-gpio,delay-us = <2>;
+		#address-cells = <1>;
+		#size-cells = <0>;
+
+		ina3221@40 {
+			compatible = "ti,ina3221";
+			reg = <0x40>;
+			#address-cells = <1>;
+			#size-cells = <0>;
+
+			input@0 {
+				reg = <0>;
+				label = "POM_5V_IN";
+				shunt-resistor-micro-ohms = <5000>;
+			};
+
+			input@1 {
+				reg = <1>;
+				label = "POM_5V_GPU";
+				shunt-resistor-micro-ohms = <5000>;
+			};
+
+			input@2 {
+				reg = <2>;
+				label = "POM_5V_CPU";
+				shunt-resistor-micro-ohms = <5000>;
+			};
+		};
+	};
+};

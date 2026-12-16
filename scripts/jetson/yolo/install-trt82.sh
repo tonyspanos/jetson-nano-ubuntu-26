@@ -178,7 +178,8 @@ grep -vE '^missing +/usr/share/doc/' "$record/dpkg-verify.txt" > "$record/dpkg-v
     || { head -n 5 "$record/dpkg-verify-files.txt"; check FILES_INTACT FAIL; }
 
 # 1. The library path: nano-trt82's first, 8.5's and 8.6's still there.
-ldconfig -p > "$record/ldconfig.txt" 2>&1
+# /lib is a link to usr/lib, and 24.04's ldconfig prints the multiarch folder as /lib/...
+ldconfig -p 2>&1 | sed 's|=> /lib/|=> /usr/lib/|' > "$record/ldconfig.txt"
 bad=()
 for soname in "${SHARED[@]}"; do
     first=$(awk -v n="$soname" '$1 == n && /AArch64/ { print $NF; exit }' "$record/ldconfig.txt")

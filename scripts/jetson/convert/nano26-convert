@@ -283,6 +283,8 @@ REPO_FILES = [
     'scripts/jetson/check-u26-r35.sh', 'scripts/jetson/install-nano-cuda12.sh', 'scripts/jetson/check-nano-cuda12.sh',
     'scripts/jetson/yolo/package-trt82.sh', 'scripts/jetson/yolo/install-trt82.sh',
     'scripts/jetson/enable-u26-fan.sh', 'scripts/jetson/enable-hdmi-wake.sh', 'scripts/jetson/probe-l4t-video.sh',
+    'scripts/jetson/install-docker-jtop.sh', 'scripts/jetson/docker/make-nano-cdi.py',
+    'scripts/jetson/docker/fix-jtop-libraries.py',
     'tests/video/vic_record.c', 'tests/video/v4l2_plugin_dir.c', 'tests/video/frame_check.py',
     'tests/video/colour_fit.py', 'tests/video/vic_cuda.py',
     'tests/cuda/cuda11_probe.py', 'tests/cuda/cuda_libs_probe.py', 'tests/cuda/vector_add.cu',
@@ -1668,6 +1670,22 @@ ZRAM = '[zram0]\nzram-size = ram / 2\nswap-priority = 100\n'  # as add-u26-deskt
 SSHD_IPQOS = '# nano26-convert: no DSCP EF marking (docs/CONVERTER.md)\nIPQoS none\n'
 
 
+FAN_SCRIPT = 'scripts/jetson/enable-u26-fan.sh'
+
+
+def write_fan_rules(app):
+    """enable-u26-fan.sh's two udev rules (the fan's thermal zone and its tachometer), taken
+    from its text, so the fan runs from the first boot. Stage 2's board step finds them in place."""
+    with open(os.path.join(REPO, FAN_SCRIPT)) as f:
+        text = f.read()
+    for name, variable in (('RULE', 'RULE_TEXT'), ('TACH_RULE', 'TACH_TEXT')):
+        target = re.search(r'(?m)^%s=(/etc/udev/rules\.d/[a-z0-9-]+\.rules)$' % name, text)
+        rule = re.search(r"(?ms)^read -r -d '' %s << 'EOF'\n(.*?\n)EOF$" % variable, text)
+        if not target or not rule:
+            raise Failed('%s has no %s' % (FAN_SCRIPT, name))
+        write_file(os.path.join(app, target.group(1).lstrip('/')), rule.group(1))
+
+
 def prepare_stage2(app, extra=()):
     """nano26-stage2, its unit, and the repository files it runs (REPO_FILES and
     EXTRA), with their SHA-256 in /usr/lib/nano26/repo/SHA256SUMS, which stage 2
@@ -1684,6 +1702,7 @@ def prepare_stage2(app, extra=()):
         sums.append('%s  %s\n' % (sha256_file(src), rel))
     write_file(os.path.join(repo, 'SHA256SUMS'), ''.join(sums))
     write_file(os.path.join(app, 'etc/systemd/zram-generator.conf'), ZRAM)
+    write_fan_rules(app)
     say('  stage 2 with %d repository files, for the first boot with systemd' % len(sums))
 
 

@@ -292,7 +292,9 @@ allows only for files the account owns).
 5. **`trt82-build`** and **`trt82-install`**: `package-trt82.sh` from
    TensorRT 8.2's nine packages, then `install-trt82.sh`, which makes it
    the default with TensorRT 8.5 beside it.
-6. **`board`**: `enable-u26-fan.sh` (the fan's thermal zone) and
+6. **`board`**: `enable-u26-fan.sh` (the fan's thermal zone and
+   tachometer; the converter already wrote its two udev rules, for the
+   boots before this step) and
    `enable-hdmi-wake.sh` (the wake helper).
 7. **`desktop`**: The reference card's settings as `add-u26-desktop.sh`,
    `add-u26-gpu-desktop.sh` and `add-u26-unity.sh` write them (LightDM on
@@ -301,7 +303,10 @@ allows only for files the account owns).
    a host test compares the texts), and LightDM enabled.
 8. **`video`**: `probe-l4t-video.sh --installed r35`, then `r32`, through
    VIC and CUDA.
-9. **Finish**: the installed versions go to the report; the mirror, the
+9. **`docker-jtop`**: `install-docker-jtop.sh`: Docker, the GPU in
+   containers (`--device nvidia.com/gpu=all`) and jtop. It needs the
+   network; if it fails, the report says so and stage 2 still finishes.
+10. **Finish**: the installed versions go to the report; the mirror, the
    build folders and the TensorRT 8.2 package folder are deleted,
    `graphical.target` becomes the default, the service disables itself and
    the Nano restarts into the desktop's login screen.

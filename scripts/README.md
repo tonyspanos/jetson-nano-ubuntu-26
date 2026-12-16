@@ -55,8 +55,9 @@ stage runs these scripts as they are, which is why they sit where they do:
 | `jetson/install-nano-cuda12.sh`, `jetson/check-nano-cuda12.sh` | Install and check CUDA 12 |
 | `jetson/check-u26-r35.sh` | Checks CUDA 11.4, OpenGL ES, Vulkan compute and TensorRT |
 | `jetson/yolo/package-trt82.sh`, `jetson/yolo/install-trt82.sh` | Make JetPack 4's TensorRT 8.2 the default, with 8.5 beside it |
-| `jetson/enable-u26-fan.sh`, `jetson/enable-hdmi-wake.sh` | The fan's thermal zone, and waking the HDMI screen after it blanks |
+| `jetson/enable-u26-fan.sh`, `jetson/enable-hdmi-wake.sh` | The fan's thermal zone and tachometer, and waking the HDMI screen after it blanks |
 | `jetson/probe-l4t-video.sh` | Checks both video converters through VIC and CUDA |
+| `jetson/install-docker-jtop.sh` | Docker, the GPU in containers, and jtop; its two helpers are in `jetson/docker` |
 
 It also reads, without running them: the package lists in
 `reference-card/add-u26-*.sh` and `jetson/add-u26-gcc11.sh`, and the pinned

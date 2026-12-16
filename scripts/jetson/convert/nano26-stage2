@@ -8,7 +8,7 @@
 # /var/lib/nano26/mirror, laid out as the servers are, with mirror/sets/*.txt
 # listing what each step takes. nano26-first-boot enables
 # nano26-stage2.service, which runs this once multi-user.target is reached.
-# No network is needed. The builders and checks run as the owner account
+# Only the last step needs the network. The builders and checks run as the owner account
 # (owner= in /var/lib/nano26/settings, the account that ran the converter),
 # the installs as root, as on the reference card. The steps, in order:
 #   l4t-build      build-nano-l4t-debs.py --release r35 (the nano-l4t driver
@@ -28,7 +28,10 @@
 #   desktop        add-u26-desktop.sh's, add-u26-gpu-desktop.sh's and
 #                  add-u26-unity.sh's settings (zram swap is the converter's),
 #                  and LightDM enabled;
-#   video          probe-l4t-video.sh --installed r35, then r32, as the owner.
+#   video          probe-l4t-video.sh --installed r35, then r32, as the owner;
+#   docker-jtop    install-docker-jtop.sh: Docker, the GPU in containers, jtop.
+#                  It needs the network, so a failure is reported but does not
+#                  hold back the desktop.
 # On a release card (release=1 in /var/lib/nano26/settings; docs/RELEASE_IMAGE.md)
 # the image holds no NVIDIA package, and a first step comes before these:
 #   nvidia-download  nano26-convert --fetch-nvidia-mirror: NVIDIA's packages
@@ -58,7 +61,7 @@ WALLPAPER=/usr/share/backgrounds/Numbat_wallpaper_dimmed_3480x2160.png
 FAVORITES="['application://nemo.desktop', 'application://xfce4-terminal.desktop', \
 'application://org.xfce.mousepad.desktop', 'application://unity-control-center.desktop', \
 'unity://running-apps', 'unity://expo-icon', 'unity://devices']"
-STEPS=(l4t-build l4t-install r35-check cuda12-build cuda12-install trt82-build trt82-install board desktop video)
+STEPS=(l4t-build l4t-install r35-check cuda12-build cuda12-install trt82-build trt82-install board desktop video docker-jtop)
 declare -A ABOUT=(
     [l4t-build]='building the NVIDIA driver packages and both video converters'
     [l4t-install]='installing the GPU driver set, CUDA 11.4, cuDNN 8.6 and TensorRT 8.5'
@@ -70,6 +73,7 @@ declare -A ABOUT=(
     [board]='the fan and the HDMI wake helper'
     [desktop]='the desktop settings: Xfce, Unity, LightDM on the GPU'
     [video]='checking both video converters through VIC'
+    [docker-jtop]='Docker, the GPU in containers, and jtop'
     [nvidia-download]="downloading NVIDIA's packages from NVIDIA (a few GB)"
 )
 state=/var/lib/nano26
@@ -394,6 +398,22 @@ step_video() {
         result L4T_VIDEO_PROBE
     done
     return "$status"
+}
+
+# From Ubuntu, Docker Hub and PyPI, none of them NVIDIA's: without them the card
+# is still complete, so this step never fails stage 2.
+step_docker_jtop() {
+    if (( ! systemd )); then
+        say 'docker-jtop: needs a running system; skipped'
+        return 0
+    fi
+    run env SUDO_USER="$owner" bash "$repo/scripts/jetson/install-docker-jtop.sh"
+    local status=$?
+    result DOCKER_JTOP
+    if (( status != 0 )); then
+        say "Docker and jtop are not complete. Later: sudo bash $repo/scripts/jetson/install-docker-jtop.sh"
+    fi
+    return 0
 }
 
 # --- Before the steps.

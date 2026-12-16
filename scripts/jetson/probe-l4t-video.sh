@@ -480,7 +480,8 @@ run_gst() {
         | head -n 10 | cut -c1-240 | sed "s/^/$name: /"
     grep -E ' (ERROR|WARN) ' "$record/$name-gst.log" 2> /dev/null | head -n 6 | cut -c1-240 | sed "s/^/$name: GST: /"
     # Every library the run loaded, from the linker's own record.
-    cat "$record/ld-$name".* 2> /dev/null | grep -oE 'calling init: /[^ ]+' | sed 's/^calling init: //' \
+    # /lib is a link to usr/lib, and 24.04's linker names the multiarch folder /lib/...
+    cat "$record/ld-$name".* 2> /dev/null | grep -oE 'calling init: /[^ ]+' | sed 's/^calling init: //; s|^/lib/|/usr/lib/|' \
         | sort -u > "$record/$name-loaded.txt"
     rm -f "${record:?}/ld-${name:?}".*
     loaded=$(while read -r path; do

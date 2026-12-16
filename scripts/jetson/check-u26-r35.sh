@@ -120,7 +120,8 @@ node /dev/tegra_dc_ctrl root:video 660 yes  # NVIDIA's Vulkan driver opens it, a
 (( node_ok )) && check NODES PASS || check NODES FAIL
 
 # --- 3. Libraries.
-"$ldconfig" -p > "$record/ldconfig.txt" 2>&1
+# /lib is a link to usr/lib, and 24.04's ldconfig prints the multiarch folder as /lib/...
+"$ldconfig" -p 2>&1 | sed 's|=> /lib/|=> /usr/lib/|' > "$record/ldconfig.txt"
 resolves() {  # SONAME PATH_REGEX
     grep -qE "^[[:space:]]$1 \(libc6,AArch64\) => $2/$1\$" "$record/ldconfig.txt"
 }
