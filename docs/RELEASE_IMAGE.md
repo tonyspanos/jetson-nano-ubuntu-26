@@ -8,6 +8,12 @@ packages (83, 3.6 GiB), built and checked the GPU stack with every check
 passing (1 h 40 min) and restarted into the desktop. Not yet tested: the
 headless start over SSH, Ethernet, and any Nano but the project's.
 
+That is the Ubuntu 26.04 image, for the B01. On the 24.04 branch,
+`--release-image --board A02` builds one for the A02. It was started on an
+A02 on 2026-12-16, with its setup answered on the screen, over Ethernet
+([UBUNTU-24.04.md](UBUNTU-24.04.md#what-was-checked-on-a-nano-2026-12-16)).
+It is not published.
+
 The first real builds and starts found four faults. All four are fixed;
 the first three were tested again on the Nano, the fourth on the PC only
 (its test serves a download that stops halfway):

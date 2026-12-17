@@ -3,11 +3,11 @@
 The project's Nano is a B01 (two camera connectors). This folder holds the
 5.10 device trees for the earlier **A02** developer kit (one camera
 connector): the A02 carrier with its FAB 200 module, as on the A02 this
-branch is being tested on.
+branch is tested on.
 
 | Tree | What it adds |
 | --- | --- |
-| `...-a02-r35` | The A02 under 5.10, as the B01 tree is for the B01. The converter installs it and boots it when the board IDs say A02 |
+| `...-a02-r35` | The A02 under 5.10, as the B01 tree is for the B01, with the module's [power sensor](#the-power-sensor). The converter installs it and boots it when the board IDs say A02 |
 | `...-a02-r35-spi` | The header's SPI1 and SPI2 routed |
 | `...-a02-r35-pwm` | PWM on header pins 32 and 33 |
 | `...-a02-r35-camera` | The CSI camera connector (Raspberry Pi camera v2, IMX219) |
@@ -21,11 +21,54 @@ a single boot:
 - `sudo bash arm-u26-dtb.sh can` (or `spi`, `pwm`, `camera`, `all`) arms
   one boot of it, falling back to the current tree on the boot after.
 
-**Status: compiled on a PC (2026-11-28), never booted on an A02.** The
-converter accepts the A02 carrier with a FAB 200 module only
-([below](#what-the-a02-needs-that-the-b01-does-not)), and no A02 has run a
-conversion. The board IDs, and the JetPack 4 settings the tree copies, were
-read on an A02 under JetPack 4.6.6 (2026-11-28).
+**Status: the main tree runs on an A02 (2026-12-16); the five variants have
+never booted.** The converter accepts the A02 carrier with a FAB 200 module
+only ([below](#what-the-a02-needs-that-the-b01-does-not)). The board IDs, and
+the JetPack 4 settings the tree copies, were read on that A02 under JetPack
+4.6.6 (2026-11-28).
+
+## Boots on an A02
+
+All on one board, the failures included:
+
+| Date | Kernel and tree | Result |
+| --- | --- | --- |
+| 2026-11-28 | This branch's kernel and first A02 tree, on a card that the converter wrote on the A02 itself | **Failed.** Two boots, neither mounted the card. The HDMI screen went blank |
+| 2026-12-02 | The published 26.04 image's kernel (without patch 0030), this tree with the OC1 change below | **Half worked.** The first boot brought the system up, with a black HDMI screen, a random Ethernet address, a link that dropped about every 7 seconds, and PCIe errors. The second never mounted the card |
+| 2026-12-16 | This branch's kernel and tree, with OC1 and a 32 MiB framebuffer, in an image built on a PC | **Works.** Every boot that day mounted the card: the first start, stage 2, two one-boot trials and the restarts between. HDMI at 3840x2160, Ethernet, USB and the GPU work, with no PCIe errors in the log |
+
+Two faults were found on the way:
+- **OC1.** 5.10's soctherm reads whether a property is there, where JetPack
+  4's driver reads its value. The common description's placeholders then
+  made the over-current alarm OC1 active-low with its interrupt on, and its
+  pad reads low on this module. The tree deletes the two properties.
+- **The framebuffer.** A 4K frame needs 31.64 MiB, and
+  `nvidia,fbmem-size` allowed 16 MiB, which stopped the boot with a 4K screen
+  attached. It is 32 MiB now.
+
+What caused the PCIe errors, the dropping link and the failed second boot of
+2026-12-02 is not known. Several things changed between the trials, so they
+may come back.
+
+## The power sensor
+
+The module's INA3221 (0x40) measures the 5 V input, the GPU and the CPU. It
+sits on the camera connector's I2C bus (PS2, PS3), which JetPack 4 drives
+with the VI's I2C controller. 5.10's `i2c-tegra` cannot: for
+`nvidia,tegra210-i2c-vi`, its runtime resume calls a function that waits for
+that same resume to end. That was found by reading the code, not by a trial.
+
+So the A02 tree runs the two pins as plain GPIOs (`i2c-gpio`) with hwmon's
+`ina3221` driver. On the A02 (2026-12-16):
+
+| | Input | CPU | GPU |
+| --- | --- | --- | --- |
+| Little running | 3.2 W | 0.7 W | 0.04 W |
+| Four CPU cores busy | 6.5 W | 3.7 W | 0.04 W |
+
+The sensor was not compared with an external meter. The B01's tree does not
+have it. The `camera` and `all` variants turn it off, because they need the
+same two pins.
 
 ## What the A02 needs that the B01 does not
 
@@ -182,6 +225,10 @@ v4l2-ctl -d /dev/video0 --set-fmt-video=width=3264,height=2464,pixelformat=RG10 
   --stream-mmap --stream-count=10 --stream-to=frames.raw
 ```
 
+**Expect this variant, and `all`, to hang:** it starts the VI's I2C bus, where
+5.10's driver waits for itself ([above](#the-power-sensor)). It needs a fix in
+`i2c-tegra` first.
+
 JetPack 4's Argus (`nvarguscamerasrc`) also needs an ISP and its camera
 daemon's requests answered by R35's drivers. That is a further step, not
 started.
@@ -229,10 +276,10 @@ Sources: OE4T's `linux-tegra-5.10` `4bce4d1` and `linux-tegra-4.9`
   - on an A02 running the B01 tree, it installs the A02 tree and its
     variants, with their SHA-256 list, and none of the B01's.
 
-Not checked: any of it on a board. That covers:
-- the A02's boot under 5.10, and USB through the hub;
+These are the checks of 2026-11-28; the power sensor was added later.
+
+Not checked on a board:
+- any of the five variants;
 - the signals on the header pins;
 - the camera probing and capturing;
-- the MCP2515 on SPI;
-- whether the VI's I2C bus works with 5.10's driver under nvhost's power
-  domain.
+- the MCP2515 on SPI under 5.10.

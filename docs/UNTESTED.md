@@ -18,11 +18,16 @@ None of this is a hardware result. A "basis" below means the code and
 device tree are there, not that the feature works.
 [check-u26-io.sh](../scripts/jetson/check-u26-io.sh) reads what can be read
 on the Nano without wiring, and with `--loopback` it tests two jumper-wired
-loops.
+loops. It has not run on a Nano yet.
+
+**Since then, on an A02 (2026-12-16 and 17):** Ethernet and 4K over HDMI
+work, the over-temperature limits are read back from the kernel's log, and
+the board itself runs. Those rows and sections say so; the others are
+unchanged.
 
 | Feature | 26.04 status | Basis under 5.10 | What it still needs |
 | --- | --- | --- | --- |
-| [Ethernet](#ethernet) | Driver loads, made-up address, no cable | Driver and PCIe link: yes. **Address: cause found, patch 0030 written** | A boot with 0030, then a cable |
+| [Ethernet](#ethernet) | Driver loads, made-up address, no cable | Driver and PCIe link: yes. Address: patch 0030 | **Works on an A02** (2026-12-16): 1000 Mbit/s, the board's own address |
 | [40-pin GPIO](#the-40-pin-header) | Untested | Strong | A wire (`--loopback`) |
 | 40-pin I2C (pins 3/5, 27/28) | Untested | Strong | A device on the bus |
 | 40-pin UART (pins 8/10) | `ttyTHS1` came up, no data sent | Strong | A wire (`--loopback`) |
@@ -31,14 +36,14 @@ loops.
 | [CAN bus](CAN.md) | Not listed | No CAN controller in the Nano; MCP2515 and USB adapters' drivers built | The `can` variant (MCP2515 on SPI1) and a boot, or a USB adapter |
 | 40-pin I2S | Audio off | None while audio is off | Audio |
 | [USB device mode](#usb-device-mode) | Driver bound, gadget attached on the reference card, never plugged in | Good | A gadget set up, and a host cable |
-| [4K over HDMI](#display-4k-and-displayport) | Untested | Medium | A 4K screen |
+| [4K over HDMI](#display-4k-and-displayport) | Untested | Driver yes; framebuffer limit raised | **Works on an A02** (2026-12-16) |
 | DisplayPort | Off in the device tree | Medium to low | Device tree work and trial boots |
-| [CSI cameras](#csi-cameras) | Off in the device tree | Kernel side built; device tree changes known | A02: the `camera` variant (built) and a boot; B01: the same plus its camera mux |
+| [CSI cameras](#csi-cameras) | Off in the device tree | Kernel side built; device tree changes known | A02: the `camera` variant is built, but expected to hang; B01: the same plus its camera mux |
 | [Board audio](#audio) | Off in the device tree | HDMI audio: medium. I2S: low | Device tree work, trial boots |
-| [Throttling and shutdown](#thermal-throttling-and-shutdown) | Untested | Strong in the code | Reading what the kernel set up (`check-u26-io.sh`) |
+| [Throttling and shutdown](#thermal-throttling-and-shutdown) | Untested | Strong in the code; limits read back on an A02 | Nothing that is safe to try |
 | [Long unattended running](#long-unattended-running) | Untested | No watchdog | A soak test |
 | [M.2 Wi-Fi card](#m2-wi-fi) | Not listed; only USB Wi-Fi tested | Good | A card |
-| [Other boards](#other-boards) | Refused by the converter | A02: accepted by the converter (by board IDs, FAB 200 module), not run. Others: low | A02: a conversion and a boot |
+| [Other boards](#other-boards) | Refused by the converter | A02: accepted by the converter (by board IDs, FAB 200 module). Others: low | **The A02 runs** (2026-12-16). Others: a device tree |
 
 ## Ethernet
 
@@ -71,7 +76,16 @@ Ethernet node, does not apply.
 [Patch 0030](../patches/jp5/0030-r8168-ethernet-address-from-chosen-as-r32.patch)
 adds JetPack 4's fallback back to the 5.10 r8168 driver. When the chip's
 address is not valid, it reads `/chosen/nvidia,ethernet-mac` before falling
-back to a random one. It was compiled for arm64 on a PC and has not booted.
+back to a random one.
+
+**On an A02 (2026-12-16)** with 0030, the interface's address is the one the
+boot firmware passes. The port linked at 1000 Mbit/s full duplex and moved
+867 and 694 Mbit/s in the two directions with no errors. Its first cable gave
+only 100 Mbit/s. An earlier boot of that board, on a kernel without 0030, had
+a random address and a link that dropped about every 7 seconds, with PCIe
+errors; neither has come back, and why is not known
+([patches/jp5/a02](../patches/jp5/a02/README.md#boots-on-an-a02)).
+
 A kernel built without it behaves as below:
 - DHCP may hand out a different address after each boot.
 - Anything keyed to the board's MAC does not match.
@@ -166,9 +180,10 @@ a computer.
 
 - **4K over HDMI.** HDMI runs through display head 0 and `sor1`, on
   NVIDIA's display driver with its HDMI 2.0 support built in
-  (`TEGRA_HDMI2_0`, NOTES.md). Only the screen used in testing (1080p) has
-  run. 4K needs higher pixel clocks and more memory bandwidth, which the
-  driver and patches 0010 and 0016 handle in principle. Untested.
+  (`TEGRA_HDMI2_0`, NOTES.md). The 26.04 build was tested at 1080p only. On
+  an A02 (2026-12-16), a 3840x2160 screen runs at its own size. It first
+  stopped the boot: one 4K frame needs 31.64 MiB and the device tree's
+  `nvidia,fbmem-size` allowed 16 MiB. It is 32 MiB now, for both boards.
 - **DisplayPort** uses head 1 (`dc@54240000`), `sor` and `dpaux`, all off
   in the device tree. Turning them on means the same kind of work trial 18
   did for head 0 (power domains by name, then trial boots), on a display
@@ -197,7 +212,10 @@ What has to change is the device tree:
 - the VI goes behind the upstream SMMU, like VIC.
 
 [patches/jp5/a02](../patches/jp5/a02/README.md) has those changes for the
-A02's one connector, compiled, not booted. The B01's two connectors also
+A02's one connector, compiled, not booted. Expect that variant to hang: by
+its code, 5.10's `i2c-tegra` waits for itself when it starts the VI's I2C
+bus ([why](../patches/jp5/a02/README.md#the-power-sensor)). That needs a
+kernel fix first. The B01's two connectors also
 need its I2C mux on. Raw capture through V4L2 needs only the VI. JetPack
 4's Argus also needs an ISP, which is not started.
 
@@ -237,6 +255,9 @@ and 86 °C (the limits are in the kernel's tables).
 - `check-u26-io.sh` reads those lines and every zone's trips and bound
   cooling devices. That shows whether the setup is in place, not that it
   acts. Making the board that hot on purpose is not suggested.
+- On an A02 (2026-12-17) the kernel's log gives these limits: throttle at
+  100.5 °C (CPU) and 101 °C (GPU), as in the table, and shutdown at 102.5 °C
+  (CPU) and 103 °C (GPU), each 0.5 °C above the table's.
 
 ## Long unattended running
 
@@ -257,8 +278,8 @@ Broadcom (`brcmfmac`) PCIe Wi-Fi drivers. The converter installs the Intel
 
 ## Other boards
 
-The converter refuses the A02 carrier, the 2GB Nano and the eMMC module.
-Each has its own NVIDIA device tree, and this port's 5.10 overlay is the
+The 26.04 converter refuses the A02 carrier, the 2GB Nano and the eMMC
+module. Each has its own NVIDIA device tree, and this port's 5.10 overlay is the
 B01's.
 
 - **The A02 carrier** with the 4GB module is the closest. On the 24.04
@@ -267,8 +288,8 @@ B01's.
   the B01 overlay. It adds the A02 carrier's own fragment (the USB hub's
   enable regulator on GPIO PA6). It also applies fragment 9 instead of 13,
   for the A02's FAB 200 module. It also has SPI, PWM, camera, CAN and
-  combined variants. All of it is compiled on a PC and tested against the
-  converter's stand-ins, and no A02 has run it.
+  combined variants. The main tree runs on an A02 (2026-12-16); the variants
+  are compiled on a PC and have not booted.
 
   The converter picks the board from the firmware's board IDs, because
   JetPack 4.6 boots the B01 tree on an A02 too. Its settings for the

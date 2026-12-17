@@ -10,7 +10,7 @@ froze every driver.
 
 This folder is what it took: 27 patches, one device tree and a short config
 fragment. The 24.04 branch adds a 28th, 0030 (the Ethernet address), found
-from the source and not booted yet.
+from the source and first booted on an A02 (2026-12-16).
 
 | | |
 | --- | --- |
@@ -138,7 +138,7 @@ under 4.9, with no display fault in the whole boot.
 | --- | --- | --- | --- |
 | [0005](0005-phy-tegra210-ss-prod-name-overflow.patch) | A kernel panic early in the boot: powering on the PCIe Ethernet lane wrote `prod_c_ss-22` into an 11-byte buffer | A larger buffer, `snprintf`, and no lookup for lanes without a USB 3 port | Trial 3 |
 | [0021](0021-phy-tegra210-usb3-lanes-power-on.patch) | The USB 3 half of the onboard hub never appeared, with no error: the lane setup looks for the name `usb3-ss`, and R35 calls the lane `xusb` | Tests for the name the lanes carry | Trial 30 |
-| [0030](0030-r8168-ethernet-address-from-chosen-as-r32.patch) | Ethernet took a new random address at every boot. The chip holds none, and R35's copy of the r8168 driver lacks JetPack 4's NVIDIA addition that reads the board's address from the device tree | Reads `/chosen/nvidia,ethernet-mac`, which the boot firmware passes, when the chip has no address, as R32 does | **Not booted yet**: compiled only (2026-11-28) |
+| [0030](0030-r8168-ethernet-address-from-chosen-as-r32.patch) | Ethernet took a new random address at every boot. The chip holds none, and R35's copy of the r8168 driver lacks JetPack 4's NVIDIA addition that reads the board's address from the device tree | Reads `/chosen/nvidia,ethernet-mac`, which the boot firmware passes, when the chip has no address, as R32 does | On an A02 (2026-12-16) the port has the board's own address |
 
 ### The video converter, and what JetPack 4's libraries ask for
 
@@ -215,8 +215,9 @@ The 24.04 branch adds variants for the 40-pin header (compiled on a PC,
   ([...-mcp2515.dtsi](tegra210-p3449-0000-r35-mcp2515.dtsi),
   [docs/CAN.md](../../docs/CAN.md)).
 
-[a02/](a02/README.md) holds the A02 carrier's tree and its variants (SPI,
-PWM, camera, CAN and all of them). `build-jp5-kernel.sh` builds all 11
+[a02/](a02/README.md) holds the A02 carrier's tree, which runs on an A02
+(2026-12-16), and its variants (SPI, PWM, camera, CAN and all of them),
+which have not booted. `build-jp5-kernel.sh` builds all 11
 trees. The converter boots the board's `r35` tree and installs its
 variants beside it in `/boot/jp5`, with their SHA-256 in `variants.sha256`.
 `scripts/jetson/arm-u26-dtb.sh NAME` tries one for one boot.
@@ -277,8 +278,8 @@ is packed.
 - The DisplayPort output, CSI cameras and audio are still switched off in
   the device tree, and the 40-pin header is untested. The main
   [README](../../README.md) keeps the current list.
-- They were tested on one board: a Jetson Nano 4GB developer kit with the
-  B01 carrier.
+- They were tested on two boards: a Jetson Nano 4GB developer kit with the
+  B01 carrier and, on the 24.04 branch with 0030, one with the A02 carrier.
 
 Everything in this folder is GPL-2.0-only, like the kernel it changes
 ([LICENSE](../LICENSE)).

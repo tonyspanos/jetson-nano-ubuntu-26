@@ -10,11 +10,10 @@ It is a port of [nano-super](https://github.com/tonyspanos/nano-super)
 (commit `4785860`, 2026-10-05), an overclock written for JetPack 4's 4.9
 kernel. Its review is [below](#review-of-nano-super).
 
-**Status: not run on a Nano.** nano-super's README reports these clocks
-and a benchmark under JetPack 4. Nothing here is measured under 5.10, and
-[arm-u26-kernel.sh](../scripts/jetson/arm-u26-kernel.sh), which the script
-uses for the trial boot, has not run on a converted card. What was checked,
-on a PC, is listed [at the end](#what-was-checked-on-a-pc-2026-11-28).
+**Status: passed on one Nano, an A02, on 2026-12-16.** The trial boot, the
+five-minute `--check` and `--keep` all worked, and that Nano has run at these
+clocks since. The results are [at the end](#what-was-checked-on-a-nano-2026-12-16).
+It has not run on a B01, or under load for longer than five minutes.
 
 ## What it changes, and why these numbers
 
@@ -64,10 +63,9 @@ as it does at stock clocks. Two details:
 What it does not change:
 - **The memory clock** (1600 MHz).
 - **The power modes.** They stay NVIDIA's `nvpmodel` file, unchanged. 5 W
-  mode keeps its lower limits. Whether MAXN reaches the new tops is not
-  checked here: if MAXN's file gives a fixed CPU or GPU limit rather than
-  no limit, it keeps the stock top. `check-u26-board.sh` compares the
-  clocks against the mode's limits and shows which. `jetson_clocks` and
+  mode keeps its lower limits. MAXN reaches the new tops: its file sets no
+  CPU or GPU limit (`MAX_FREQ -1`), and on the A02 the limits read 1555.5
+  and 998.4 MHz in that mode (2026-12-17). `jetson_clocks` and
   `--check` set the clocks directly.
 - **The chip's own throttling** at 97 °C, which is still untested under
   5.10 ([SAFETY.md](SAFETY.md)).
@@ -188,9 +186,33 @@ overclocks go it is a mild one. Against this port, and in general:
 `bench.sh` is not carried over: its CUDA benchmark is not on a converted
 system.
 
+## What was checked, on a Nano (2026-12-16)
+
+On one A02 with a fan and a barrel supply, through the steps above:
+
+| | Result |
+| --- | --- |
+| Speedo IDs the kernel logs | CPU 9, GPU 2, as expected above |
+| Clocks offered | CPU to 1555.5 MHz, GPU to 998.4 MHz |
+| CPU voltage the kernel set for the top step | 1149 mV, as expected above (1479 MHz: 1092 mV) |
+| Load | `--check` for 300 s: 294 gzip rounds on 4 cores and 47 CUDA probe runs, no wrong result |
+| Clocks held | all 139 samples |
+| Measured CPU rate | median 1555.5 MHz, lowest sample 1479 MHz |
+| Highest temperature | CPU 52 °C, GPU 45 °C |
+| New kernel errors | none |
+
+The last line was `U26_OC_CHECK=PASS`, and `--keep` made it the default.
+The board's power was not measured during the check: its sensor did not work
+under 5.10 yet. With the sensor, later that day, the board drew 6.5 W with
+four CPU cores busy and the GPU idle.
+
+Not checked: a B01, a longer run, the GPU's voltage, the board's power with
+the CPU and GPU both loaded, and the gain over the stock clocks.
+
 ## What was checked, on a PC (2026-11-28)
 
-None of this shows that a Nano boots the overclock or stays correct at it.
+None of this by itself shows that a Nano boots the overclock or stays
+correct at it.
 
 - **The kernel sources.** Read at the commits the kernel build pins
   (OE4T's `linux-tegra-5.10` `4bce4d1`, `linux-tegra-4.9` `6944a5c`). In
@@ -215,7 +237,3 @@ None of this shows that a Nano boots the overclock or stays correct at it.
   Then its install step on a copy of this port's `extlinux.conf`, with
   `/boot` redirected: `DEFAULT oc` with no `oc` entry, and `--revert`
   giving `DEFAULT primary`.
-
-Not checked: anything on a Nano. That covers the trial boot, whether the
-kernel offers the new clocks, the voltages it picks, the measured CPU rate,
-results under load, temperatures and power.

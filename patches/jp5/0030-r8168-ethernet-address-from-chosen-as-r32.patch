@@ -16,7 +16,8 @@ keep the random address, as before.
 Found: from the source (2026-11-28, docs/UNTESTED.md). Validation: applies
 after 0001-0029 to the pinned tree; r8168_n.o compiles for arm64 (GCC 11.4
 cross; the build uses GCC 13) with no warning at the build's flags, and at
-W=1 with the same 11 warnings as without it. Not booted on the Nano yet:
+W=1 with the same 11 warnings as without it. Booted on an A02 (2026-12-16): the
+interface has the address that the boot firmware passes.
 scripts/jetson/check-u26-io.sh reports ETHERNET_ADDRESS=PASS when the
 interface's address is the one the boot firmware passes.
 

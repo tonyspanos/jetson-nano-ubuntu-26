@@ -4,7 +4,7 @@
  * ID 3448-0000-200, NVIDIA's revision A02) on the A02 carrier (p3449-0000
  * rev A02, board ID 3449-0000-200), for the L4T R35.6 (JetPack 5) 5.10
  * kernel. Built by build-jp5-kernel.sh and installed by the converter when
- * the board IDs say so; compiled on a PC (2026-11-28), not booted yet.
+ * the board IDs say so; first full system on an A02: 2026-12-16.
  *
  * NVIDIA's R32.7.6 A02 description, compiled with LINUX_VERSION=510, with
  * everything the B01 file (../tegra210-p3448-0000-p3449-0000-b00-r35.dts)

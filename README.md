@@ -11,10 +11,12 @@
 > device tree after a trial boot. The converter also accepts the **A02**
 > carrier, and device tree variants add SPI, PWM, an MCP2515 CAN controller
 > ([docs/CAN.md](docs/CAN.md)) and, on the A02, the CSI camera
-> ([patches/jp5/a02](patches/jp5/a02/README.md)). None of it has run on a
-> Nano yet.
+> ([patches/jp5/a02](patches/jp5/a02/README.md)). On an A02 the
+> system, the GPU stack, ROS 2 Jazzy and the overclock passed their checks on
+> 2026-12-16; the SPI, PWM, CAN and camera variants have not booted, and the
+> branch has not run on a B01.
 > [docs/UBUNTU-24.04.md](docs/UBUNTU-24.04.md) lists what changed, what was
-> checked on a PC and what was not. The rest of this README describes the
+> checked and what was not. The rest of this README describes the
 > Ubuntu 26.04 build, as measured on the project's Nano.
 
 NVIDIA's last software for the original Jetson Nano is Ubuntu 18.04 on
@@ -126,17 +128,18 @@ what the 5.10 code and device tree give each item to go on):
 - Ethernet. Its driver loads, finds no hardware address and makes one up
   at each boot; no cable was ever connected. (Cause found on the 24.04
   branch: JetPack 5's r8168 no longer reads the address the boot firmware
-  passes in the device tree. Patch 0030 restores that; not booted yet.)
+  passes in the device tree. Patch 0030 restores that, and on an A02 the
+  port then ran at 1000 Mbit/s with the board's own address, 2026-12-16.)
 - The 40-pin header (GPIO, I2C, SPI, serial data), 4K output and USB device
-  mode.
+  mode. (On the 24.04 branch, an A02 drives a 3840x2160 screen.)
 - ROS 2 on the finished system. ROS 2 Lyrical from apt ran on this Nano
   under Ubuntu 26.04 at an earlier stage, still on the old kernel (talker
   and listener, `ros2 doctor` 5 of 5); it has not been installed again
-  since the move to 5.10.
+  since the move to 5.10. (ROS 2 Jazzy runs on the 24.04 branch.)
 - Any other board: the A02 carrier, the 2GB Nano and the eMMC module. The
   converter refuses them. (The 24.04 branch accepts the A02 developer kit,
-  the A02 carrier with its FAB 200 module, by the firmware's board IDs; no
-  A02 has run it.)
+  the A02 carrier with its FAB 200 module, by the firmware's board IDs, and
+  has run on one.)
 
 ## Is it safe?
 
@@ -159,10 +162,11 @@ The longer answer, with how to check each point yourself, is in
   passed on are the ready-made image's boot partitions, unmodified from
   NVIDIA's driver package with its licence; CUDA, cuDNN and TensorRT come
   from NVIDIA to each Nano. Nothing here sends anything anywhere.
-- **It has run on one board.** Nobody but the author has converted a Nano
-  yet. The chip's over-temperature throttling and shutdown were never
-  tested under 5.10. The kernel, NVIDIA's libraries and the desktop's X
-  server get no security updates; Ubuntu's own packages do.
+- **It has run on one board** (the 24.04 branch on one more, an A02). Nobody
+  but the author has converted a Nano to a working system yet. The chip's
+  over-temperature throttling and shutdown were never tested under 5.10.
+  The kernel, NVIDIA's libraries and the desktop's X server get no security
+  updates; Ubuntu's own packages do.
 
 Treat it as an experiment: use a card you can afford to rewrite, and
 [back it up first](docs/BACKUP.md) if it holds anything you care about.

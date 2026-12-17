@@ -16,16 +16,16 @@ In short:
   overclocked. On this 24.04 branch the converter still overclocks nothing.
   [arm-u26-oc.sh](../scripts/jetson/arm-u26-oc.sh) is an optional
   overclock that you run yourself. It raises two clock caps up to NVIDIA's
-  own table limits for this chip, is untested on a Nano, and is described
-  in [OVERCLOCK.md](OVERCLOCK.md).
+  own table limits for this chip, passed a five-minute load on one A02
+  (2026-12-16), and is described in [OVERCLOCK.md](OVERCLOCK.md).
 - **Every download is checked** against a signature or a pinned SHA-256
   before it is used, and comes from its publisher: Ubuntu, NVIDIA, and this
   repository for the kernel.
-- **It has run on one board.** A Jetson Nano 4GB developer kit with the B01
-  carrier. On the 24.04 branch the converter also accepts the A02 developer
-  kit (the A02 carrier with its FAB 200 module), which has never run it; it
-  refuses any other board. Treat it as an experiment and use a card you can afford to
-  rewrite.
+- **It has run on two boards.** Ubuntu 26.04 on a Jetson Nano 4GB developer
+  kit with the B01 carrier, and this branch's Ubuntu 24.04 on one A02
+  developer kit (the A02 carrier with its FAB 200 module). The converter
+  refuses any other board. Treat it as an experiment and use a card you can
+  afford to rewrite.
 
 ## What gets written, and what never does
 
@@ -166,8 +166,8 @@ all of these hold:
 - the board is a Nano 4GB developer kit, told apart by the firmware's
   board IDs:
   - the B01 (carrier and module from FAB 300);
-  - on the 24.04 branch and untested, the A02 (carrier `3449-0000-200` with
-    a FAB 200 module), which must have the IDs.
+  - on the 24.04 branch, the A02 (carrier `3449-0000-200` with a FAB 200
+    module), which must have the IDs.
 
   The 2GB Nano and eMMC modules are refused until someone tests them;
 - the system is JetPack 4.6.6 (L4T R32.7.6) with NVIDIA's bootloader
@@ -223,15 +223,17 @@ Tested only on a PC:
 
 Not tested:
 
-- Any other board, carrier or module. Any card other than the three used
-  here.
-- A conversion by anyone other than the author. Until others have run it,
-  assume you may be the first to find a problem.
+- Any other board, carrier or module than the B01 and, on the 24.04 branch,
+  one A02. Very few cards have been used.
+- A conversion by anyone other than the author that ended in a working
+  system. One on an A02 (2026-11-28, the 24.04 branch) wrote a card that did
+  not boot ([patches/jp5/a02](../patches/jp5/a02/README.md#boots-on-an-a02)).
+  Assume you may be the first to find a problem.
 - The converter since the repository was reorganised for publication: the
   PC tests pass, but it has not been re-run on the Nano.
 - The DisplayPort output, CSI cameras and the board's own audio, which are
-  switched off in the 5.10 device tree and so do not work; Ethernet with a
-  cable; the 40-pin header.
+  switched off in the 5.10 device tree and so do not work; the 40-pin header;
+  Ethernet with a cable on 26.04 (it works on the 24.04 branch).
 - Over-temperature throttling and shutdown, as above.
 - Long unattended running.
 

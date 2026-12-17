@@ -39,9 +39,8 @@
 # ~/u26-oc/<stamp> in the owner's home; arm-u26-kernel.sh adds its init and
 # records. Never the boot partitions or the QSPI.
 #
-# Status: written for the 24.04 port on 2026-11-28 and not yet run on a Nano.
-# nano-super's README reports its benchmark under JetPack 4; nothing here is
-# measured under 5.10, and arm-u26-kernel.sh has not run on a converted card.
+# Status: the trial boot, --check and --keep passed on an A02 (2026-12-16);
+# docs/OVERCLOCK.md has the numbers. --stock has not been run on a Nano.
 set -uo pipefail
 
 KERNEL=5.10.216-tegra

@@ -21,7 +21,9 @@ first boot took about 10 minutes and stage 2 about 70. The kernel it
 downloads is not published yet, so for now it needs `--kernel DIR` with a
 kernel built by [build-jp5-kernel.sh](../scripts/host/build-jp5-kernel.sh).
 It has not been re-run on the Nano since the repository was reorganised
-for publication; the PC tests pass.
+for publication; the PC tests pass. On the 24.04 branch, stage 2 has also
+finished on an A02, from an image built on a PC (2026-12-16,
+[UBUNTU-24.04.md](UBUNTU-24.04.md#what-was-checked-on-a-nano-2026-12-16)).
 
 **Reading this page.** It was written as the plan the converter was built
 from. *The reference card* is the project's own card, on which the system
@@ -113,10 +115,11 @@ It refuses to start unless all of these hold:
   `nvidia,p3449-0000-a02+p3448-0000-a02`. Which one comes from the
   firmware's board IDs (`/chosen/plugin-manager/ids`), because JetPack 4.6
   boots the B01's tree on an A02 too:
-  - the B01 (carrier and module from FAB 300), the only one tested;
+  - the B01 (carrier and module from FAB 300);
   - on the 24.04 branch, the A02 (carrier `3449-0000-200` with a FAB 200
-    module), which has not run a conversion
-    ([patches/jp5/a02](../patches/jp5/a02/README.md)).
+    module). A conversion ran on one, but the card did not boot; an image
+    built on a PC for it does
+    ([patches/jp5/a02](../patches/jp5/a02/README.md#boots-on-an-a02)).
 
   Any other pair of IDs is refused. Without IDs, a B01 passes on its
   compatible string and an A02 is refused. The 2GB Nano and the eMMC module
@@ -453,12 +456,8 @@ before the Vulkan check.
   of this repository, with its SHA-256 pinned in the converter. Until that
   release is published it needs `--kernel DIR`.
 - **The 2GB Nano and the eMMC module.** The device trees are the B01's and
-  the A02's (the latter on the 24.04 branch, not run yet), and the converter
+  the A02's (the latter on the 24.04 branch), and the converter
   refuses the others until someone tests them.
-- **A ready-made image.** Planned as a later step, built by the same code,
-  and not made yet. Publishing one would redistribute Ubuntu's and NVIDIA's
-  files, which their terms would have to allow; the converter avoids that
-  by having each Nano download them itself.
 
 The converter first wrote a second card in a USB reader; since 2026-10-21
 its main route builds an image on the running card instead, so a newcomer

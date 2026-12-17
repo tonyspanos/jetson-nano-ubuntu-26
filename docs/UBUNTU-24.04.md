@@ -4,10 +4,14 @@ This branch builds **Ubuntu 24.04.5 LTS** on the Jetson Nano instead of
 26.04.1, with the same kernel, the same GPU stack and the same converter,
 and adds a script that installs **ROS 2 Jazzy**, ROS 2's release for 24.04.
 
-**Status: nothing on this branch has run on a Nano.** What was checked, and
-how, is listed below. Everything else in this repository's documentation
-describes the 26.04 build that was measured on the project's Nano, and
-stays true of that build only.
+**Status: it runs on one Nano, an A02 (2026-12-16).** A card image built
+from this branch went from its first start to the desktop, with the GPU
+stack, ROS 2 Jazzy and the overclock passing their checks. What was checked
+[on the Nano](#what-was-checked-on-a-nano-2026-12-16) and
+[on a PC](#what-was-checked-on-a-pc-2026-11-27), and
+[what was not](#not-checked-yet), is listed below. It has not run on a B01.
+Unless a page says otherwise, the rest of this repository's documentation
+describes the 26.04 build that was measured on the project's B01.
 
 ## Why 24.04
 
@@ -80,6 +84,7 @@ up:
 
 ```bash
 cd jetson-nano-ubuntu-24/scripts/jetson
+sudo apt install curl                         # the converter does not install it
 sudo bash install-ros2-jazzy.sh               # ros-jazzy-ros-base
 sudo bash install-ros2-jazzy.sh --desktop     # ros-jazzy-desktop: RViz, rqt, demos
 sudo bash install-ros2-jazzy.sh --dev-tools   # adds colcon, rosdep, vcstool
@@ -106,8 +111,8 @@ is a few hundred packages most conversions would not need.
 CPU 1555.5 MHz and GPU 998.4 MHz overclock to the 5.10 kernel. It raises two
 caps in the device tree and tries the result for one boot before you keep
 it. [OVERCLOCK.md](OVERCLOCK.md) has how, why those numbers, the review of
-nano-super and what was checked on a PC. It has not run on a Nano. It does
-not depend on the Ubuntu release, so it applies to the 26.04 build too,
+nano-super and what was checked. It passed its five-minute check on an A02
+(2026-12-16) and is in use there. It does not depend on the Ubuntu release, so it applies to the 26.04 build too,
 apart from the scripts' `VERSION_ID` check.
 
 ## What the 26.04 project never tested
@@ -132,12 +137,72 @@ This branch also adds one kernel patch,
 [0030](../patches/jp5/0030-r8168-ethernet-address-from-chosen-as-r32.patch).
 With it, Ethernet takes the board's own address again (JetPack 4's r8168
 fallback, which JetPack 5 lacks). `build-jp5-kernel.sh` applies it with the
-others. It was compiled for arm64 on a PC and has not booted, so the first
-kernel built from this branch is also its first test.
+others. On the A02 (2026-12-16) the port's address is the one the boot
+firmware passes.
+
+## The power sensor, Docker and jtop
+
+- **Power sensor (A02).** The A02's device tree reads the module's INA3221
+  ([patches/jp5/a02](../patches/jp5/a02/README.md#the-power-sensor)), so
+  `sensors`, jtop and other hwmon programs show the board's input, GPU and
+  CPU power. The B01's tree does not have it yet.
+- **Docker and jtop.**
+  [install-docker-jtop.sh](../scripts/jetson/install-docker-jtop.sh)
+  installs both and describes the GPU to Docker, as stage 2's last step or
+  by hand. A container gets the GPU with `--device nvidia.com/gpu=all` (in
+  Compose, `devices: - nvidia.com/gpu=all`); `--gpus all` does not work.
+  - It suits arm64 images with glibc (Debian, Ubuntu), not Alpine. The
+    driver and CUDA 11.4's libraries come from the Nano.
+  - A container that does not run as root also needs `--group-add 44`, the
+    `video` group.
+  - Video encoding, cuDNN and TensorRT are not shared. OpenGL and Vulkan in
+    a container are untested.
+
+## What was checked, on a Nano (2026-12-16)
+
+On one A02 (the A02 carrier, a FAB 200 module) with a 64 GB card, a fan and
+a barrel supply. The card image was built on a PC with
+`nano26-convert --release-image --board A02`.
+
+- **The first start and stage 2.** The setup's questions were answered on
+  the screen, the system grew to the card, and stage 2 finished in 1 h 23 min,
+  including the overclock's restarts and two steps run again:
+  - `r35-check`, `trt82-install` and `video` use checks that refused 24.04's
+    library paths, which it reports under `/lib` instead of `/usr/lib`. The
+    three scripts now accept both. `r35-check` and `video` had failed on
+    that and passed when run again.
+  - The report's remaining `gpu=FAIL` is the known fault in JetPack 5's
+    video converter (README), which nothing uses.
+- **The GPU stack.** `U26_R35_CHECK=PASS` before and after ROS was
+  installed, `NANO_CUDA12_CHECK=PASS`, `TRT82_INSTALL=PASS`. With glibc
+  2.39, CUDA 12.6's `nvcc` needs neither header change (`NVCC_FIX` lines:
+  `not needed`).
+- **Video encoding.** H.264 and H.265 at 1080p through
+  `nano-r32-video gst-launch-1.0`: 300 frames each, all decoded on a PC.
+- **ROS 2 Jazzy.** `ROS2_JAZZY=PASS` with `ros-jazzy-ros-base` and
+  `--dev-tools`: 393 packages, the core packages unchanged, a message
+  between two processes, and `ros2 doctor`'s 5 checks passed.
+- **The overclock.** `U26_OC_CHECK=PASS`
+  ([OVERCLOCK.md](OVERCLOCK.md#what-was-checked-on-a-nano-2026-12-16)).
+- **Ethernet.** 1000 Mbit/s full duplex, 867 and 694 Mbit/s in the two
+  directions, no errors. It first linked at 100 Mbit/s; a new cable fixed
+  that.
+- **The screen.** 3840x2160 over HDMI, once the framebuffer's limit was
+  raised from 16 to 32 MiB. With 16 MiB, a 4K screen stopped the boot.
+- **The power sensor.** 3.2 W into the board with little running and 6.5 W
+  with four CPU cores busy, with the overclock on.
+- **Docker and jtop.** `DOCKER_JTOP=PASS` and `DOCKER_GPU=PASS`: CUDA and
+  cuBLAS in a container as root and, for CUDA, as an ordinary user, and no
+  GPU without the option.
+- **Size.** 11 GB used with everything above installed.
+
+An earlier kernel on this board failed to boot;
+[patches/jp5/a02](../patches/jp5/a02/README.md#boots-on-an-a02) has that
+record.
 
 ## What was checked, on a PC (2026-11-27)
 
-None of this shows that a Nano boots or that its GPU computes.
+None of this by itself shows that a Nano boots or that its GPU computes.
 
 - **Ubuntu Base 24.04.5 (arm64).** Its SHA-256 is the one in Ubuntu's
   `SHA256SUMS`, whose signature verified with Ubuntu's CD image key
@@ -176,20 +241,18 @@ None of this shows that a Nano boots or that its GPU computes.
 
 ## Not checked yet
 
-- Anything on a Nano: the conversion, both boots, the GPU checks, the
-  desktop, ROS.
-- **24.04's apt and dpkg on JetPack 4's 4.9 kernel**, where the converter
-  runs them in a chroot. 26.04's ran there (2026-10-11); 24.04's are older
-  and expected to, but that is an inference.
-- The first boot and stage 2 as PID 1 and a systemd service on the 5.10
-  kernel: the long PC test runs them in a chroot on the PC's kernel, and
-  NVIDIA's code not at all.
-- Whether CUDA 12.6's `nvcc` needs either header change with glibc 2.39.
-  `check-nano-cuda12.sh` records that on the Nano (`NVCC_FIX` lines).
+- **A B01.** Every result above is from one A02.
+- **A conversion that ends in a working system.** On 2026-11-28 the
+  converter ran on the A02 under JetPack 4.6.6 and wrote a second card
+  (`NANO26_CONVERT=DONE`), so 24.04's apt and dpkg do run on the 4.9 kernel.
+  That card never mounted its root file system under 5.10. The system that
+  works came from the image built on a PC.
+- The newest image, which installs Docker and jtop in stage 2 and has the
+  power sensor: its parts were tested on the running Nano, but the image
+  itself has not been started.
+- A long run under load. The longest load was the overclock's 5 minutes.
 - RViz and other OpenGL programs from `ros-jazzy-desktop` on NVIDIA's GL
   driver through X server 1.20. After installing it, run
   `check-u26-r35.sh` again to see that the GPU stack still passes.
-- The converted system's size and time: the 26.04 figures (about 6 GB, 10
-  and 70 minutes) are not measured for 24.04.
-- The overclock: everything listed under "Not checked" in
-  [OVERCLOCK.md](OVERCLOCK.md).
+- The 40-pin header's SPI, PWM and CAN variants, the camera, and the rest of
+  [UNTESTED.md](UNTESTED.md).

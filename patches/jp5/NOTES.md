@@ -741,7 +741,9 @@ Validation (PC only):
 - The patch set's diff against the pinned commit is now 36 files, 1,584
   lines added and 77 removed.
 
-Not booted: `check-u26-io.sh`'s `ETHERNET_ADDRESS` is its test.
+Booted on an A02 (2026-12-16): the interface's address equals
+`/chosen/nvidia,ethernet-mac`, compared on the Nano without recording either.
+A kernel without 0030 had a random address on the same board.
 
 The config fragment adds `CONFIG_TEGRA210_EMC=y` (built in: it calls
 `tegra_read_ram_code()`, which modules cannot) and, from trial 15,
@@ -881,7 +883,8 @@ power domains and memory controller nodes. On top of it:
   `fb0_carveout` stays empty (the bootloader does not fill it under either
   kernel, and the 5.10 path ignores `tegra_fbmem=`), so `tegra_fb` allocates
   its buffer on first use; `nvidia,fbmem-size` caps that at 16 MiB (one 32
-  bpp buffer up to 2560x1440) instead of the 40 MiB default, out of the 64 MiB
+  bpp buffer up to 2560x1440; 32 MiB since 2026-12, as a 4K screen on an
+  A02 stopped the boot) instead of the 40 MiB default, out of the 64 MiB
   CMA area nvgpu also uses. A decompiled diff against trial 17's DTB shows
   only these properties, the three status changes and the removed simplefb
   nodes (phandle numbers shift by two; the EMC node keeps 0x21). Trial 19's
